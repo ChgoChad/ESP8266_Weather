@@ -1,0 +1,739 @@
+// ============================================================================
+//  WeatherDisplay.ino
+//
+//  A weather-station GUI for a 240x240 ST7789 IPS TFT driven by an
+//  ESP8266 (NodeMCU ESP-12E) using the TFT_eSPI library.
+//
+//  Features
+//    * Current conditions: temperature, "feels like", hi/lo, description,
+//      humidity, wind (speed + compass direction) and pressure.
+//    * Animated-free vector weather icon that matches the OpenWeatherMap
+//      condition code (day/night aware).
+//    * 3-day forecast strip (mini icon + hi/lo).
+//    * WiFi signal-strength indicator (RSSI -> bars).
+//    * Battery level indicator (ADC on A0) with colour-coded fill, or a
+//      mains/USB plug glyph when battery monitoring is disabled.
+//    * NTP clock + date in the status bar, sunrise / sunset row.
+//
+//  Libraries (install via Arduino IDE Library Manager)
+//    * TFT_eSPI        by Bodmer   (configure User_Setup.h - see README)
+//    * ArduinoJson     by Benoit Blanchon (v7.x)
+//    ESP8266 core provides ESP8266WiFi / ESP8266HTTPClient / time.
+//
+//  Board: "NodeMCU 1.0 (ESP-12E Module)"   CPU: 80/160MHz   Flash: 4MB
+//
+//  See README.md for wiring and the exact TFT_eSPI configuration.
+// ============================================================================
+
+#include <ESP8266WiFi.h>
+#include <ESP8266HTTPClient.h>
+#include <WiFiClient.h>
+#include <ArduinoJson.h>
+#include <TFT_eSPI.h>
+#include <time.h>
+#include <math.h>
+
+#include "config.h"
+#include "icons.h"   // pulls in the C_* icon colours + drawWeatherIcon()
+
+// ---------------------------------------------------------------------------
+//  UI theme (RGB565)
+// ---------------------------------------------------------------------------
+#define COL_BG        0x0000   // black background
+#define COL_PANEL     0x10A2   // dark blue-grey panel
+#define COL_PANEL2    0x18E3   // slightly lighter panel
+#define COL_TEXT      0xFFFF   // white
+#define COL_DIM       0x8C71   // dim grey-blue label text
+#define COL_ACCENT    0x05DF   // cyan accent
+#define COL_WARN      0xFD20   // amber
+#define COL_GOOD      0x2FE8   // green
+#define COL_BAD       0xF9A6   // red
+#define COL_DIVIDER   0x2945   // faint divider line
+
+// ---------------------------------------------------------------------------
+//  Layout constants (screen is 240 x 240)
+// ---------------------------------------------------------------------------
+#define SCR_W        240
+#define SCR_H        240
+
+#define BAR_H         24       // status bar height
+#define HDR_Y         28       // city / date row
+#define MAIN_Y        50       // main block top
+#define ICON_CX       58       // weather icon centre x
+#define ICON_CY       92       // weather icon centre y
+#define ICON_R        44       // weather icon radius
+#define TEMP_X       112       // big temperature left edge
+#define TEMP_Y        56
+#define DET_Y        134       // details panel top
+#define DET_H         40
+#define SUN_Y        178       // sunrise/sunset row
+#define FC_Y         196       // forecast strip top
+
+TFT_eSPI tft = TFT_eSPI();
+
+// ---------------------------------------------------------------------------
+//  Data model
+// ---------------------------------------------------------------------------
+struct WeatherNow {
+  float   temp        = 0;
+  float   feels        = 0;
+  float   tmin        = 0;
+  float   tmax        = 0;
+  int     humidity    = 0;
+  int     pressure    = 0;
+  float   wind        = 0;
+  int     windDeg     = 0;
+  char    desc[32]    = "--";
+  char    icon[4]     = "01d";
+  char    city[24]    = "--";
+  time_t  sunrise     = 0;
+  time_t  sunset      = 0;
+  bool    valid       = false;
+};
+
+struct DayForecast {
+  char  date[11] = "";      // YYYY-MM-DD
+  float tmin     = 0;
+  float tmax     = 0;
+  char  icon[4]  = "01d";
+  int   iconHourDiff = 99;  // how close to midday the chosen icon sample is
+  bool  used     = false;
+};
+
+WeatherNow  gNow;
+DayForecast gDays[3];
+int         gDayCount = 0;
+
+unsigned long gLastFetch = 0;
+int           gLastMinute = -1;     // to refresh the clock once a minute
+bool          gTimeSynced = false;
+
+// ---------------------------------------------------------------------------
+//  Small helpers
+// ---------------------------------------------------------------------------
+static bool isImperial() { return strcmp(OWM_UNITS, "imperial") == 0; }
+static const char *tempUnit() { return isImperial() ? "F" : "C"; }
+static const char *windUnit() { return isImperial() ? "mph" : "m/s"; }
+
+// 16-point compass direction from degrees.
+static const char *compass(int deg) {
+  static const char *pts[] = {"N","NNE","NE","ENE","E","ESE","SE","SSE",
+                              "S","SSW","SW","WSW","W","WNW","NW","NNW"};
+  int idx = (int)((deg + 11.25f) / 22.5f) & 15;
+  return pts[idx];
+}
+
+// Draw "<prefix><value>" in the CURRENT font at (x,y) (TL datum) followed by
+// a small degree ring. The built-in TFT_eSPI fonts don't carry a 0xB0 glyph,
+// so we draw the degree ourselves. Returns the x just past the ring.
+static int drawDegStr(const char *prefix, int val, int x, int y,
+                      uint16_t col, uint16_t bg) {
+  char b[16];
+  snprintf(b, sizeof(b), "%s%d", prefix, val);
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(col, bg);
+  tft.drawString(b, x, y);
+  int w = tft.textWidth(b);
+  tft.drawCircle(x + w + 3, y + 2, 2, col);
+  return x + w + 8;
+}
+
+// Map WiFi RSSI (dBm) to 0..4 bars.
+static int wifiBars() {
+  if (WiFi.status() != WL_CONNECTED) return 0;
+  long r = WiFi.RSSI();
+  if (r >= -55) return 4;
+  if (r >= -65) return 3;
+  if (r >= -75) return 2;
+  if (r >= -85) return 1;
+  return 0;
+}
+
+// Read battery as a 0..100 percentage (or -1 if disabled / unavailable).
+static int batteryPercent() {
+#if BATTERY_ENABLED
+  long acc = 0;
+  for (int i = 0; i < 8; i++) acc += analogRead(A0);
+  float raw = acc / 8.0f;
+  float volts = raw * ADC_CAL;
+  float pct = (volts - BATTERY_EMPTY_V) /
+              (BATTERY_FULL_V - BATTERY_EMPTY_V) * 100.0f;
+  if (pct < 0)   pct = 0;
+  if (pct > 100) pct = 100;
+  return (int)(pct + 0.5f);
+#else
+  return -1;
+#endif
+}
+
+// ---------------------------------------------------------------------------
+//  Status bar : clock (left), WiFi bars + battery (right)
+// ---------------------------------------------------------------------------
+static void drawWifi(int x, int y) {
+  int bars = wifiBars();
+  int bw = 4, gap = 2, base = y + 14;
+  for (int i = 0; i < 4; i++) {
+    int h = 4 + i * 3;
+    int bx = x + i * (bw + gap);
+    uint16_t c = (i < bars) ? COL_ACCENT : COL_PANEL2;
+    tft.fillRect(bx, base - h, bw, h, c);
+  }
+  if (bars == 0) {
+    // little "x" to indicate no connection
+    tft.drawLine(x, y + 2, x + 8, y + 10, COL_BAD);
+    tft.drawLine(x + 8, y + 2, x, y + 10, COL_BAD);
+  }
+}
+
+static void drawBattery(int x, int y) {
+  int w = 26, h = 13;
+  int pct = batteryPercent();
+
+  // body + terminal
+  tft.drawRect(x, y, w, h, COL_TEXT);
+  tft.fillRect(x + w, y + 3, 2, h - 6, COL_TEXT);
+
+  if (pct < 0) {
+    // no battery -> plug / mains glyph inside the body
+    int cx = x + w / 2, cy = y + h / 2;
+    tft.fillRect(cx - 5, cy - 2, 6, 4, COL_ACCENT);
+    tft.drawLine(cx + 1, cy, cx + 5, cy, COL_ACCENT);
+    tft.drawLine(cx - 5, cy - 4, cx - 5, cy - 2, COL_ACCENT);
+    tft.drawLine(cx - 2, cy - 4, cx - 2, cy - 2, COL_ACCENT);
+    return;
+  }
+
+  uint16_t c = COL_GOOD;
+  if (pct <= 20)      c = COL_BAD;
+  else if (pct <= 50) c = COL_WARN;
+
+  int fillw = (w - 4) * pct / 100;
+  tft.fillRect(x + 2, y + 2, fillw, h - 4, c);
+
+  // percentage text to the left of the icon
+  tft.setTextDatum(MR_DATUM);
+  tft.setTextColor(COL_TEXT, COL_BG);
+  tft.setTextFont(2);
+  char buf[6];
+  snprintf(buf, sizeof(buf), "%d%%", pct);
+  tft.drawString(buf, x - 4, y + h / 2);
+}
+
+static void drawStatusBar() {
+  tft.fillRect(0, 0, SCR_W, BAR_H, COL_BG);
+
+  // clock (left)
+  char clk[12] = "--:--";
+  if (gTimeSynced) {
+    time_t now = time(nullptr);
+    struct tm *t = localtime(&now);
+    if (USE_24_HOUR_CLOCK) {
+      snprintf(clk, sizeof(clk), "%02d:%02d", t->tm_hour, t->tm_min);
+    } else {
+      int h = t->tm_hour % 12; if (h == 0) h = 12;
+      snprintf(clk, sizeof(clk), "%d:%02d %s", h, t->tm_min,
+               t->tm_hour < 12 ? "AM" : "PM");
+    }
+    gLastMinute = t->tm_min;
+  }
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextColor(COL_TEXT, COL_BG);
+  tft.setTextFont(2);
+  tft.drawString(clk, 4, BAR_H / 2);
+
+  // right cluster: battery then wifi (battery draws its % to its own left)
+  int batX = SCR_W - 30;
+  int batY = (BAR_H - 13) / 2;
+  drawBattery(batX, batY);
+  drawWifi(batX - 58, (BAR_H - 16) / 2);
+
+  tft.drawFastHLine(0, BAR_H, SCR_W, COL_DIVIDER);
+}
+
+// ---------------------------------------------------------------------------
+//  Header : city (left) + date (right)
+// ---------------------------------------------------------------------------
+static void drawHeader() {
+  tft.fillRect(0, HDR_Y, SCR_W, 20, COL_BG);
+
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(COL_ACCENT, COL_BG);
+  tft.setTextFont(2);
+  tft.drawString(gNow.city, 4, HDR_Y);
+
+  if (gTimeSynced) {
+    time_t now = time(nullptr);
+    struct tm *t = localtime(&now);
+    static const char *wd[] = {"Sun","Mon","Tue","Wed","Thu","Fri","Sat"};
+    static const char *mo[] = {"Jan","Feb","Mar","Apr","May","Jun",
+                              "Jul","Aug","Sep","Oct","Nov","Dec"};
+    char d[20];
+    snprintf(d, sizeof(d), "%s %d %s", wd[t->tm_wday], t->tm_mday,
+             mo[t->tm_mon]);
+    tft.setTextDatum(TR_DATUM);
+    tft.setTextColor(COL_DIM, COL_BG);
+    tft.drawString(d, SCR_W - 4, HDR_Y);
+  }
+}
+
+// ---------------------------------------------------------------------------
+//  Main block : weather icon + big temperature + description
+// ---------------------------------------------------------------------------
+static void drawMain() {
+  tft.fillRect(0, MAIN_Y, SCR_W, DET_Y - MAIN_Y - 2, COL_BG);
+
+  // weather icon
+  drawWeatherIcon(tft, gNow.icon, ICON_CX, ICON_CY, ICON_R, COL_BG);
+
+  // big temperature
+  int tval = (int)lroundf(gNow.temp);
+  char tbuf[6];
+  snprintf(tbuf, sizeof(tbuf), "%d", tval);
+
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(COL_TEXT, COL_BG);
+  tft.setTextFont(6);                    // 48px numeric font
+  tft.drawString(tbuf, TEMP_X, TEMP_Y);
+  int tw = tft.textWidth(tbuf);
+
+  // degree ring + unit letter
+  int dx = TEMP_X + tw + 6;
+  tft.drawCircle(dx + 5, TEMP_Y + 8, 5, COL_TEXT);
+  tft.drawCircle(dx + 5, TEMP_Y + 8, 4, COL_TEXT);
+  tft.setTextFont(4);
+  tft.setTextColor(COL_DIM, COL_BG);
+  tft.drawString(tempUnit(), dx + 14, TEMP_Y + 4);
+
+  // description
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextFont(2);
+  tft.setTextColor(COL_ACCENT, COL_BG);
+  // Title-case first letter for a tidier look
+  char desc[32];
+  strncpy(desc, gNow.desc, sizeof(desc));
+  desc[sizeof(desc) - 1] = 0;
+  if (desc[0] >= 'a' && desc[0] <= 'z') desc[0] -= 32;
+  tft.drawString(desc, TEMP_X, TEMP_Y + 50);
+
+  // feels-like (below the condition text)
+  tft.setTextFont(2);
+  drawDegStr("Feels ", (int)lroundf(gNow.feels),
+             TEMP_X, TEMP_Y + 68, COL_DIM, COL_BG);
+
+  // hi / lo (under the icon)
+  int hx = ICON_CX - ICON_R + 2;
+  int hy = ICON_CY + ICON_R + 8;
+  tft.setTextFont(2);
+  hx = drawDegStr("H:", (int)lroundf(gNow.tmax), hx, hy, COL_DIM, COL_BG);
+  hx += 6;
+  drawDegStr("L:", (int)lroundf(gNow.tmin), hx, hy, COL_DIM, COL_BG);
+}
+
+// ---------------------------------------------------------------------------
+//  Details panel : humidity | wind | pressure
+// ---------------------------------------------------------------------------
+static void drawDetailCell(int x, int w, const char *label,
+                           const char *value, const char *sub) {
+  tft.setTextDatum(TC_DATUM);
+  int cx = x + w / 2;
+  tft.setTextFont(2);
+  tft.setTextColor(COL_DIM, COL_PANEL);
+  tft.drawString(label, cx, DET_Y + 4);
+  tft.setTextColor(COL_TEXT, COL_PANEL);
+  tft.setTextFont(4);
+  tft.drawString(value, cx, DET_Y + 16);
+  if (sub && sub[0]) {
+    tft.setTextFont(1);
+    tft.setTextColor(COL_DIM, COL_PANEL);
+    tft.drawString(sub, cx, DET_Y + 34);
+  }
+}
+
+static void drawDetails() {
+  // panel background with rounded feel (plain rect + divider lines)
+  tft.fillRoundRect(2, DET_Y, SCR_W - 4, DET_H, 4, COL_PANEL);
+  int colw = (SCR_W - 4) / 3;
+
+  char v[16], s[16];
+
+  snprintf(v, sizeof(v), "%d%%", gNow.humidity);
+  drawDetailCell(2 + 0 * colw, colw, "HUMIDITY", v, "");
+
+  snprintf(v, sizeof(v), "%d", (int)lroundf(gNow.wind));
+  snprintf(s, sizeof(s), "%s %s", windUnit(), compass(gNow.windDeg));
+  drawDetailCell(2 + 1 * colw, colw, "WIND", v, s);
+
+  snprintf(v, sizeof(v), "%d", gNow.pressure);
+  drawDetailCell(2 + 2 * colw, colw, "PRESSURE", v, "hPa");
+
+  // vertical dividers
+  tft.drawFastVLine(2 + colw,     DET_Y + 4, DET_H - 8, COL_DIVIDER);
+  tft.drawFastVLine(2 + 2 * colw, DET_Y + 4, DET_H - 8, COL_DIVIDER);
+}
+
+// ---------------------------------------------------------------------------
+//  Sunrise / sunset row
+// ---------------------------------------------------------------------------
+static void drawSunRow() {
+  tft.fillRect(0, SUN_Y, SCR_W, 16, COL_BG);
+  if (gNow.sunrise == 0 || gNow.sunset == 0) return;
+
+  struct tm *t;
+  char rise[8], set[8];
+  t = localtime(&gNow.sunrise);
+  snprintf(rise, sizeof(rise), "%02d:%02d", t->tm_hour, t->tm_min);
+  t = localtime(&gNow.sunset);
+  snprintf(set, sizeof(set), "%02d:%02d", t->tm_hour, t->tm_min);
+
+  int y = SUN_Y + 8;
+  // sunrise glyph (small sun) at left of centre
+  drawSun(tft, 66, y, 7, C_SUN_CORE, C_SUN);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextFont(2);
+  tft.setTextColor(COL_TEXT, COL_BG);
+  tft.drawString(rise, 78, y);
+
+  // sunset glyph (moon) right of centre
+  drawMoon(tft, 156, y, 8, C_MOON, COL_BG);
+  tft.drawString(set, 168, y);
+}
+
+// ---------------------------------------------------------------------------
+//  Forecast strip : up to 3 days
+// ---------------------------------------------------------------------------
+static void drawForecast() {
+  tft.fillRect(0, FC_Y, SCR_W, SCR_H - FC_Y, COL_BG);
+  tft.drawFastHLine(6, FC_Y, SCR_W - 12, COL_DIVIDER);
+
+  int cols = gDayCount > 0 ? gDayCount : 3;
+  int colw = SCR_W / cols;
+
+  for (int i = 0; i < cols; i++) {
+    int cx = i * colw + colw / 2;
+    if (i >= gDayCount || !gDays[i].used) {
+      tft.setTextDatum(TC_DATUM);
+      tft.setTextFont(2);
+      tft.setTextColor(COL_DIM, COL_BG);
+      tft.drawString("--", cx, FC_Y + 20);
+      continue;
+    }
+
+    // day-of-week from the YYYY-MM-DD date
+    int yr, mo, dy;
+    sscanf(gDays[i].date, "%d-%d-%d", &yr, &mo, &dy);
+    struct tm tmv = {0};
+    tmv.tm_year = yr - 1900; tmv.tm_mon = mo - 1; tmv.tm_mday = dy;
+    tmv.tm_hour = 12;
+    time_t tt = mktime(&tmv);
+    struct tm *lt = localtime(&tt);
+    static const char *wd[] = {"Sun","Mon","Tue","Wed","Thu","Fri","Sat"};
+
+    tft.setTextDatum(TC_DATUM);
+    tft.setTextFont(2);
+    tft.setTextColor(COL_TEXT, COL_BG);
+    tft.drawString(wd[lt->tm_wday], cx, FC_Y + 6);
+
+    drawWeatherIcon(tft, gDays[i].icon, cx, FC_Y + 30, 15, COL_BG);
+
+    // hi/lo centred, degrees drawn as rings
+    int hiv = (int)lroundf(gDays[i].tmax);
+    int lov = (int)lroundf(gDays[i].tmin);
+    char a[8], b[10];
+    snprintf(a, sizeof(a), "%d", hiv);
+    snprintf(b, sizeof(b), "/%d", lov);
+    tft.setTextFont(1);
+    int wtot = tft.textWidth(a) + 8 + tft.textWidth(b) + 8;
+    int fx = cx - wtot / 2;
+    fx = drawDegStr("",  hiv, fx, FC_Y + 46, COL_DIM, COL_BG);
+    drawDegStr("/", lov, fx, FC_Y + 46, COL_DIM, COL_BG);
+  }
+}
+
+// ---------------------------------------------------------------------------
+//  A simple centred status message (used during boot / errors)
+// ---------------------------------------------------------------------------
+static void showMessage(const char *title, const char *sub, uint16_t col) {
+  tft.fillScreen(COL_BG);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(col, COL_BG);
+  tft.setTextFont(4);
+  tft.drawString(title, SCR_W / 2, SCR_H / 2 - 12);
+  if (sub && sub[0]) {
+    tft.setTextFont(2);
+    tft.setTextColor(COL_DIM, COL_BG);
+    tft.drawString(sub, SCR_W / 2, SCR_H / 2 + 16);
+  }
+}
+
+// ---------------------------------------------------------------------------
+//  Networking
+// ---------------------------------------------------------------------------
+static void connectWiFi() {
+  showMessage("Connecting", WIFI_SSID, COL_ACCENT);
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+
+  unsigned long start = millis();
+  int dots = 0;
+  while (WiFi.status() != WL_CONNECTED && millis() - start < 30000) {
+    delay(400);
+    dots = (dots + 1) % 4;
+    char d[5] = "    ";
+    for (int i = 0; i < dots; i++) d[i] = '.';
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextFont(4);
+    tft.setTextColor(COL_TEXT, COL_BG);
+    tft.drawString(d, SCR_W / 2, SCR_H / 2 + 40);
+  }
+
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.print(F("WiFi connected: "));
+    Serial.println(WiFi.localIP());
+  } else {
+    Serial.println(F("WiFi connect failed"));
+    showMessage("WiFi Failed", "Check credentials", COL_BAD);
+    delay(3000);
+  }
+}
+
+static void syncTime() {
+  configTime(TZ_OFFSET_SECONDS + DST_OFFSET_SECONDS, 0, NTP_SERVER);
+  Serial.print(F("Waiting for NTP"));
+  unsigned long start = millis();
+  while (time(nullptr) < 100000UL && millis() - start < 10000) {
+    delay(250);
+    Serial.print('.');
+  }
+  Serial.println();
+  gTimeSynced = time(nullptr) > 100000UL;
+}
+
+// Build an OpenWeatherMap URL for the given endpoint ("weather"/"forecast").
+static String owmUrl(const char *endpoint) {
+  String url = "http://api.openweathermap.org/data/2.5/";
+  url += endpoint;
+  url += "?q=";   url += OWM_CITY;
+  url += "&units="; url += OWM_UNITS;
+  url += "&lang=";  url += OWM_LANG;
+  url += "&appid="; url += OWM_API_KEY;
+  return url;
+}
+
+static bool fetchCurrent() {
+  if (WiFi.status() != WL_CONNECTED) return false;
+
+  WiFiClient client;
+  HTTPClient http;
+  http.setTimeout(8000);
+  if (!http.begin(client, owmUrl("weather"))) return false;
+
+  int code = http.GET();
+  if (code != HTTP_CODE_OK) {
+    Serial.printf("current GET failed: %d\n", code);
+    http.end();
+    return false;
+  }
+
+  // Filter to only the fields we render -> keeps the document tiny.
+  JsonDocument filter;
+  filter["name"] = true;
+  filter["main"]["temp"] = true;
+  filter["main"]["feels_like"] = true;
+  filter["main"]["temp_min"] = true;
+  filter["main"]["temp_max"] = true;
+  filter["main"]["humidity"] = true;
+  filter["main"]["pressure"] = true;
+  filter["wind"]["speed"] = true;
+  filter["wind"]["deg"] = true;
+  filter["weather"][0]["description"] = true;
+  filter["weather"][0]["icon"] = true;
+  filter["sys"]["sunrise"] = true;
+  filter["sys"]["sunset"] = true;
+
+  JsonDocument doc;
+  DeserializationError err = deserializeJson(
+      doc, http.getStream(), DeserializationOption::Filter(filter));
+  http.end();
+  if (err) {
+    Serial.print(F("current parse error: "));
+    Serial.println(err.c_str());
+    return false;
+  }
+
+  gNow.temp     = doc["main"]["temp"]       | 0.0f;
+  gNow.feels    = doc["main"]["feels_like"] | 0.0f;
+  gNow.tmin     = doc["main"]["temp_min"]   | 0.0f;
+  gNow.tmax     = doc["main"]["temp_max"]   | 0.0f;
+  gNow.humidity = doc["main"]["humidity"]   | 0;
+  gNow.pressure = doc["main"]["pressure"]   | 0;
+  gNow.wind     = doc["wind"]["speed"]      | 0.0f;
+  gNow.windDeg  = doc["wind"]["deg"]        | 0;
+  gNow.sunrise  = (time_t)(doc["sys"]["sunrise"] | 0);
+  gNow.sunset   = (time_t)(doc["sys"]["sunset"]  | 0);
+
+  const char *d = doc["weather"][0]["description"] | "--";
+  strncpy(gNow.desc, d, sizeof(gNow.desc)); gNow.desc[sizeof(gNow.desc)-1]=0;
+  const char *ic = doc["weather"][0]["icon"] | "01d";
+  strncpy(gNow.icon, ic, sizeof(gNow.icon)); gNow.icon[sizeof(gNow.icon)-1]=0;
+  const char *nm = doc["name"] | "--";
+  strncpy(gNow.city, nm, sizeof(gNow.city)); gNow.city[sizeof(gNow.city)-1]=0;
+
+  gNow.valid = true;
+  return true;
+}
+
+static bool fetchForecast() {
+  if (WiFi.status() != WL_CONNECTED) return false;
+
+  WiFiClient client;
+  HTTPClient http;
+  http.setTimeout(10000);
+  if (!http.begin(client, owmUrl("forecast"))) return false;
+
+  int code = http.GET();
+  if (code != HTTP_CODE_OK) {
+    Serial.printf("forecast GET failed: %d\n", code);
+    http.end();
+    return false;
+  }
+
+  // Only pull the list fields we actually need. For an array filter,
+  // element [0] describes the filter applied to every element.
+  JsonDocument filter;
+  filter["list"][0]["dt_txt"] = true;
+  filter["list"][0]["main"]["temp"] = true;
+  filter["list"][0]["weather"][0]["icon"] = true;
+
+  JsonDocument doc;
+  DeserializationError err = deserializeJson(
+      doc, http.getStream(), DeserializationOption::Filter(filter));
+  http.end();
+  if (err) {
+    Serial.print(F("forecast parse error: "));
+    Serial.println(err.c_str());
+    return false;
+  }
+
+  // today's date string, so we skip the current day
+  char today[11] = "";
+  if (gTimeSynced) {
+    time_t now = time(nullptr);
+    struct tm *t = localtime(&now);
+    snprintf(today, sizeof(today), "%04d-%02d-%02d",
+             t->tm_year + 1900, t->tm_mon + 1, t->tm_mday);
+  }
+
+  for (auto &d : gDays) d = DayForecast();
+  gDayCount = 0;
+
+  JsonArray list = doc["list"].as<JsonArray>();
+  for (JsonObject item : list) {
+    const char *dt = item["dt_txt"] | "";
+    if (strlen(dt) < 13) continue;
+    char date[11]; strncpy(date, dt, 10); date[10] = 0;
+    int hour = atoi(dt + 11);
+    float temp = item["main"]["temp"] | 0.0f;
+    const char *ic = item["weather"][0]["icon"] | "01d";
+
+    if (today[0] && strcmp(date, today) == 0) continue;   // skip today
+
+    // find or create the day slot
+    int slot = -1;
+    for (int i = 0; i < gDayCount; i++)
+      if (strcmp(gDays[i].date, date) == 0) { slot = i; break; }
+    if (slot < 0) {
+      if (gDayCount >= 3) continue;
+      slot = gDayCount++;
+      strncpy(gDays[slot].date, date, sizeof(gDays[slot].date));
+      gDays[slot].tmin = temp;
+      gDays[slot].tmax = temp;
+      gDays[slot].used = true;
+    }
+    if (temp < gDays[slot].tmin) gDays[slot].tmin = temp;
+    if (temp > gDays[slot].tmax) gDays[slot].tmax = temp;
+
+    // choose the icon from the sample nearest local midday
+    int diff = abs(hour - 12);
+    if (diff < gDays[slot].iconHourDiff) {
+      gDays[slot].iconHourDiff = diff;
+      strncpy(gDays[slot].icon, ic, sizeof(gDays[slot].icon));
+      gDays[slot].icon[sizeof(gDays[slot].icon) - 1] = 0;
+    }
+  }
+  return gDayCount > 0;
+}
+
+static void refreshWeather() {
+  showMessage("Updating", OWM_CITY, COL_ACCENT);
+  bool ok = fetchCurrent();
+  fetchForecast();      // best-effort; display still works without it
+
+  tft.fillScreen(COL_BG);
+  if (!ok) {
+    showMessage("No Data", "Check API key / city", COL_WARN);
+    delay(2500);
+    tft.fillScreen(COL_BG);
+  }
+  drawStatusBar();
+  drawHeader();
+  drawMain();
+  drawDetails();
+  drawSunRow();
+  drawForecast();
+}
+
+// ---------------------------------------------------------------------------
+//  Arduino entry points
+// ---------------------------------------------------------------------------
+void setup() {
+  Serial.begin(SERIAL_BAUD);
+  delay(100);
+  Serial.println(F("\nESP8266 Weather Display"));
+
+#if BACKLIGHT_PIN >= 0
+  pinMode(BACKLIGHT_PIN, OUTPUT);
+  digitalWrite(BACKLIGHT_PIN, HIGH);
+#endif
+
+  tft.init();
+  tft.setRotation(0);            // 0/2 portrait, 1/3 landscape (240x240)
+  tft.fillScreen(COL_BG);
+  tft.setTextColor(COL_TEXT, COL_BG);
+
+  showMessage("Weather", "Starting up", COL_ACCENT);
+  delay(600);
+
+  connectWiFi();
+  if (WiFi.status() == WL_CONNECTED) syncTime();
+
+  refreshWeather();
+  gLastFetch = millis();
+}
+
+void loop() {
+  unsigned long nowMs = millis();
+
+  // periodic full refresh
+  if (nowMs - gLastFetch >= WEATHER_UPDATE_INTERVAL_MS) {
+    if (WiFi.status() != WL_CONNECTED) connectWiFi();
+    if (!gTimeSynced && WiFi.status() == WL_CONNECTED) syncTime();
+    refreshWeather();
+    gLastFetch = nowMs;
+  }
+
+  // lightweight clock/status refresh once a minute
+  if (gTimeSynced) {
+    time_t t = time(nullptr);
+    struct tm *lt = localtime(&t);
+    if (lt->tm_min != gLastMinute) {
+      drawStatusBar();
+      drawHeader();
+    }
+  } else {
+    // keep the wifi/battery indicators fresh even without NTP
+    static unsigned long lastBar = 0;
+    if (nowMs - lastBar > 15000) { drawStatusBar(); lastBar = nowMs; }
+  }
+
+  delay(200);
+}
