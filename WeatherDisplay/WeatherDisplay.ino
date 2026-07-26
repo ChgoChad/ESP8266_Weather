@@ -56,18 +56,23 @@
 #define SCR_W        240
 #define SCR_H        240
 
-#define BAR_H         24       // status bar height
-#define HDR_Y         28       // city / date row
-#define MAIN_Y        50       // main block top
-#define ICON_CX       58       // weather icon centre x
-#define ICON_CY       92       // weather icon centre y
-#define ICON_R        44       // weather icon radius
-#define TEMP_X       112       // big temperature left edge
-#define TEMP_Y        56
-#define DET_Y        134       // details panel top
+#define BAR_H         32       // status bar height (taller for a bigger clock)
+#define HDR_Y         35       // city / date row
+#define MAIN_Y        53       // main block top
+#define ICON_CX       44       // weather icon centre x (smaller icon)
+#define ICON_CY       84       // weather icon centre y
+#define ICON_R        24       // weather icon radius (was 44)
+#define TEMP_X        90       // big temperature left edge
+#define TEMP_Y        53
+#define DET_Y        128       // details panel top
 #define DET_H         40
-#define SUN_Y        178       // sunrise/sunset row
-#define FC_Y         196       // forecast strip top
+#define SUN_Y        170       // sunrise/sunset row
+#define FC_Y         188       // forecast strip top
+
+// Big temperature uses a GFX free font (~34px) instead of the classic 48px
+// font 6, so the "feels like" line below it is no longer clipped. Requires
+// LOAD_GFXFF in the TFT_eSPI setup (see User_Setup_ST7789.h).
+#define TEMP_FONT     (&FreeSansBold24pt7b)
 
 TFT_eSPI tft = TFT_eSPI();
 
@@ -238,8 +243,8 @@ static void drawStatusBar() {
   }
   tft.setTextDatum(ML_DATUM);
   tft.setTextColor(COL_TEXT, COL_BG);
-  tft.setTextFont(2);
-  tft.drawString(clk, 4, BAR_H / 2);
+  tft.setTextFont(4);                     // larger clock (was font 2)
+  tft.drawString(clk, 6, BAR_H / 2);
 
   // right cluster: battery then wifi (battery draws its % to its own left)
   int batX = SCR_W - 30;
@@ -254,7 +259,7 @@ static void drawStatusBar() {
 //  Header : city (left) + date (right)
 // ---------------------------------------------------------------------------
 static void drawHeader() {
-  tft.fillRect(0, HDR_Y, SCR_W, 20, COL_BG);
+  tft.fillRect(0, HDR_Y, SCR_W, MAIN_Y - HDR_Y, COL_BG);
 
   tft.setTextDatum(TL_DATUM);
   tft.setTextColor(COL_ACCENT, COL_BG);
@@ -285,24 +290,26 @@ static void drawMain() {
   // weather icon
   drawWeatherIcon(tft, gNow.icon, ICON_CX, ICON_CY, ICON_R, COL_BG);
 
-  // big temperature
+  // big temperature (GFX free font, ~34px - smaller than the old 48px so
+  // the "feels like" line below has room and is no longer clipped)
   int tval = (int)lroundf(gNow.temp);
   char tbuf[6];
   snprintf(tbuf, sizeof(tbuf), "%d", tval);
 
   tft.setTextDatum(TL_DATUM);
   tft.setTextColor(COL_TEXT, COL_BG);
-  tft.setTextFont(6);                    // 48px numeric font
+  tft.setFreeFont(TEMP_FONT);
   tft.drawString(tbuf, TEMP_X, TEMP_Y);
   int tw = tft.textWidth(tbuf);
+  tft.setTextFont(2);                    // back to classic fonts
 
   // degree ring + unit letter
-  int dx = TEMP_X + tw + 6;
-  tft.drawCircle(dx + 5, TEMP_Y + 8, 5, COL_TEXT);
-  tft.drawCircle(dx + 5, TEMP_Y + 8, 4, COL_TEXT);
-  tft.setTextFont(4);
+  int dx = TEMP_X + tw + 5;
+  tft.drawCircle(dx + 5, TEMP_Y + 7, 5, COL_TEXT);
+  tft.drawCircle(dx + 5, TEMP_Y + 7, 4, COL_TEXT);
+  tft.setTextDatum(TL_DATUM);
   tft.setTextColor(COL_DIM, COL_BG);
-  tft.drawString(tempUnit(), dx + 14, TEMP_Y + 4);
+  tft.drawString(tempUnit(), dx + 13, TEMP_Y + 4);
 
   // description
   tft.setTextDatum(TL_DATUM);
@@ -313,16 +320,16 @@ static void drawMain() {
   strncpy(desc, gNow.desc, sizeof(desc));
   desc[sizeof(desc) - 1] = 0;
   if (desc[0] >= 'a' && desc[0] <= 'z') desc[0] -= 32;
-  tft.drawString(desc, TEMP_X, TEMP_Y + 50);
+  tft.drawString(desc, TEMP_X, TEMP_Y + 37);
 
   // feels-like (below the condition text)
   tft.setTextFont(2);
   drawDegStr("Feels ", (int)lroundf(gNow.feels),
-             TEMP_X, TEMP_Y + 68, COL_DIM, COL_BG);
+             TEMP_X, TEMP_Y + 55, COL_DIM, COL_BG);
 
   // hi / lo (under the icon)
-  int hx = ICON_CX - ICON_R + 2;
-  int hy = ICON_CY + ICON_R + 8;
+  int hx = 4;
+  int hy = ICON_CY + ICON_R + 2;
   tft.setTextFont(2);
   hx = drawDegStr("H:", (int)lroundf(gNow.tmax), hx, hy, COL_DIM, COL_BG);
   hx += 6;
@@ -332,21 +339,18 @@ static void drawMain() {
 // ---------------------------------------------------------------------------
 //  Details panel : humidity | wind | pressure
 // ---------------------------------------------------------------------------
+// One stat cell: a small dim title with a padded gap to a smaller value
+// (units folded into the title to keep the value uncluttered).
 static void drawDetailCell(int x, int w, const char *label,
-                           const char *value, const char *sub) {
+                           const char *value) {
   tft.setTextDatum(TC_DATUM);
   int cx = x + w / 2;
   tft.setTextFont(2);
   tft.setTextColor(COL_DIM, COL_PANEL);
-  tft.drawString(label, cx, DET_Y + 4);
+  tft.drawString(label, cx, DET_Y + 3);
   tft.setTextColor(COL_TEXT, COL_PANEL);
-  tft.setTextFont(4);
-  tft.drawString(value, cx, DET_Y + 16);
-  if (sub && sub[0]) {
-    tft.setTextFont(1);
-    tft.setTextColor(COL_DIM, COL_PANEL);
-    tft.drawString(sub, cx, DET_Y + 34);
-  }
+  tft.setTextFont(2);                       // value now font 2 (was font 4)
+  tft.drawString(value, cx, DET_Y + 23);    // extra gap below the title
 }
 
 static void drawDetails() {
@@ -354,17 +358,17 @@ static void drawDetails() {
   tft.fillRoundRect(2, DET_Y, SCR_W - 4, DET_H, 4, COL_PANEL);
   int colw = (SCR_W - 4) / 3;
 
-  char v[16], s[16];
+  char t[16], v[16];
 
   snprintf(v, sizeof(v), "%d%%", gNow.humidity);
-  drawDetailCell(2 + 0 * colw, colw, "HUMIDITY", v, "");
+  drawDetailCell(2 + 0 * colw, colw, "HUMIDITY", v);
 
-  snprintf(v, sizeof(v), "%d", (int)lroundf(gNow.wind));
-  snprintf(s, sizeof(s), "%s %s", windUnit(), compass(gNow.windDeg));
-  drawDetailCell(2 + 1 * colw, colw, "WIND", v, s);
+  snprintf(t, sizeof(t), "WIND %s", windUnit());
+  snprintf(v, sizeof(v), "%d %s", (int)lroundf(gNow.wind), compass(gNow.windDeg));
+  drawDetailCell(2 + 1 * colw, colw, t, v);
 
   snprintf(v, sizeof(v), "%d", gNow.pressure);
-  drawDetailCell(2 + 2 * colw, colw, "PRESSURE", v, "hPa");
+  drawDetailCell(2 + 2 * colw, colw, "PRESS hPa", v);
 
   // vertical dividers
   tft.drawFastVLine(2 + colw,     DET_Y + 4, DET_H - 8, COL_DIVIDER);
@@ -414,7 +418,7 @@ static void drawForecast() {
       tft.setTextDatum(TC_DATUM);
       tft.setTextFont(2);
       tft.setTextColor(COL_DIM, COL_BG);
-      tft.drawString("--", cx, FC_Y + 20);
+      tft.drawString("--", cx, FC_Y + 24);
       continue;
     }
 
@@ -431,9 +435,10 @@ static void drawForecast() {
     tft.setTextDatum(TC_DATUM);
     tft.setTextFont(2);
     tft.setTextColor(COL_TEXT, COL_BG);
-    tft.drawString(wd[lt->tm_wday], cx, FC_Y + 6);
+    tft.drawString(wd[lt->tm_wday], cx, FC_Y + 2);
 
-    drawWeatherIcon(tft, gDays[i].icon, cx, FC_Y + 30, 15, COL_BG);
+    // smaller icon, centred well clear of the label above and hi/lo below
+    drawWeatherIcon(tft, gDays[i].icon, cx, FC_Y + 31, 9, COL_BG);
 
     // hi/lo centred, degrees drawn as rings
     int hiv = (int)lroundf(gDays[i].tmax);
@@ -444,8 +449,8 @@ static void drawForecast() {
     tft.setTextFont(1);
     int wtot = tft.textWidth(a) + 8 + tft.textWidth(b) + 8;
     int fx = cx - wtot / 2;
-    fx = drawDegStr("",  hiv, fx, FC_Y + 46, COL_DIM, COL_BG);
-    drawDegStr("/", lov, fx, FC_Y + 46, COL_DIM, COL_BG);
+    fx = drawDegStr("",  hiv, fx, FC_Y + 44, COL_DIM, COL_BG);
+    drawDegStr("/", lov, fx, FC_Y + 44, COL_DIM, COL_BG);
   }
 }
 
