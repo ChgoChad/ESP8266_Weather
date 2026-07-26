@@ -1,0 +1,9 @@
+# Arduino build artifacts
+build/
+*.hex
+*.bin
+*.elf
+
+# Editor / OS
+.DS_Store
+.vscode/
