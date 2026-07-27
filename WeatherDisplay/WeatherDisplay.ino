@@ -84,6 +84,10 @@
 // LOAD_GFXFF in the TFT_eSPI setup (see User_Setup_ST7789.h).
 #define TEMP_FONT     (&FreeSansBold24pt7b)
 
+// Date font: a GFX free font a touch larger than the classic 16px font 2
+// (the classic fonts jump straight from 16px to 26px). Needs LOAD_GFXFF.
+#define DATE_FONT     (&FreeSans9pt7b)
+
 TFT_eSPI tft = TFT_eSPI();
 
 // ---------------------------------------------------------------------------
@@ -265,8 +269,26 @@ static void drawStatusBar() {
   tft.drawLine(0, DIV_LEFT_Y, DIV_KNEE_X, DIV_LEFT_Y, COL_DIVIDER);
   tft.drawLine(DIV_KNEE_X, DIV_LEFT_Y, DIV_KNEE_END, DIV_RIGHT_Y, COL_DIVIDER);
   tft.drawLine(DIV_KNEE_END, DIV_RIGHT_Y, SCR_W, DIV_RIGHT_Y, COL_DIVIDER);
+}
 
-  // date sits just below the angled divider, to the right of the angle
+// ---------------------------------------------------------------------------
+//  Header : city (left) + date (right)
+// ---------------------------------------------------------------------------
+static void drawHeader() {
+  // Clear the header content in two rects that steer clear of the angled
+  // divider: the city sits below the flat-left segment, the date below the
+  // flat-right segment (just after the angle).
+  tft.fillRect(0, DIV_LEFT_Y + 1, DIV_KNEE_END, MAIN_Y - (DIV_LEFT_Y + 1), COL_BG);
+  tft.fillRect(DIV_KNEE_END, DIV_RIGHT_Y + 1, SCR_W - DIV_KNEE_END,
+               MAIN_Y - (DIV_RIGHT_Y + 1), COL_BG);
+
+  // city (left)
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(COL_ACCENT, COL_BG);
+  tft.setTextFont(2);
+  tft.drawString(gNow.city, 4, HDR_Y);
+
+  // date (right of the angle), slightly larger with a little top padding
   if (gTimeSynced) {
     time_t now = time(nullptr);
     struct tm *t = localtime(&now);
@@ -277,23 +299,11 @@ static void drawStatusBar() {
     snprintf(d, sizeof(d), "%s %d %s", wd[t->tm_wday], t->tm_mday,
              mo[t->tm_mon]);
     tft.setTextDatum(TL_DATUM);
-    tft.setTextFont(2);
+    tft.setFreeFont(DATE_FONT);
     tft.setTextColor(COL_DIM, COL_BG);
-    tft.drawString(d, DIV_KNEE_END + 3, DIV_RIGHT_Y + 1);
+    tft.drawString(d, DIV_KNEE_END + 4, DIV_RIGHT_Y + 8);
+    tft.setTextFont(2);              // restore classic fonts
   }
-}
-
-// ---------------------------------------------------------------------------
-//  Header : city (left) + date (right)
-// ---------------------------------------------------------------------------
-static void drawHeader() {
-  // City only; the date now lives in the status bar after the angle.
-  tft.fillRect(0, HDR_Y, SCR_W, MAIN_Y - HDR_Y, COL_BG);
-
-  tft.setTextDatum(TL_DATUM);
-  tft.setTextColor(COL_ACCENT, COL_BG);
-  tft.setTextFont(2);
-  tft.drawString(gNow.city, 4, HDR_Y);
 }
 
 // ---------------------------------------------------------------------------
