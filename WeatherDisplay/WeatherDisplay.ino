@@ -434,7 +434,7 @@ static void drawForecast() {
       tft.setTextDatum(TC_DATUM);
       tft.setTextFont(2);
       tft.setTextColor(COL_DIM, COL_BG);
-      tft.drawString("--", cx, FC_Y + 22);
+      tft.drawString("--", cx, FC_Y + 30);
       continue;
     }
 
@@ -448,23 +448,25 @@ static void drawForecast() {
     struct tm *lt = localtime(&tt);
     static const char *wd[] = {"Sun","Mon","Tue","Wed","Thu","Fri","Sat"};
 
-    // day label (top of the centred block)
+    // day label (top), with clear space below it before the icon row
     tft.setTextDatum(TC_DATUM);
     tft.setTextFont(2);
     tft.setTextColor(COL_TEXT, COL_BG);
-    tft.drawString(wd[lt->tm_wday], cx, FC_Y + 8);
+    tft.drawString(wd[lt->tm_wday], cx, FC_Y + 4);
 
-    // icon on the left of the cell, hi/lo stacked just to its right
-    int gx = cx - 21;                                   // group left edge
-    drawWeatherIcon(tft, gDays[i].icon, gx + 10, FC_Y + 34, 10, COL_BG);
+    // icon + hi/lo stack share the same vertical centre so they line up.
+    int rowCy  = FC_Y + 37;            // common centre of the icon and stack
+    int iconCx = cx - 13;              // icon on the left of the cell
+    int hlx    = cx + 3;               // hi/lo stack just to its right
 
-    int hlx = gx + 24;
+    drawWeatherIcon(tft, gDays[i].icon, iconCx, rowCy, 10, COL_BG);
+
     int hiv = (int)lroundf(gDays[i].tmax);
     int lov = (int)lroundf(gDays[i].tmin);
     tft.setTextFont(1);
-    drawDegStr("", hiv, hlx, FC_Y + 25, COL_HI, COL_BG);   // high (warm)
-    tft.drawFastHLine(hlx, FC_Y + 34, 14, COL_DIVIDER);    // slight separator
-    drawDegStr("", lov, hlx, FC_Y + 36, COL_LO, COL_BG);   // low (cool)
+    drawDegStr("", hiv, hlx, rowCy - 11, COL_HI, COL_BG);   // high (warm), top
+    tft.drawFastHLine(hlx, rowCy, 14, COL_DIVIDER);         // faint separator
+    drawDegStr("", lov, hlx, rowCy + 2,  COL_LO, COL_BG);   // low (cool), bottom
   }
 }
 
