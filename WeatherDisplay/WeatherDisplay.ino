@@ -42,6 +42,7 @@
 #define COL_BG        0x0000   // black background
 #define COL_PANEL     0x10A2   // dark blue-grey panel
 #define COL_PANEL2    0x18E3   // slightly lighter panel
+#define COL_PANEL_SUN 0x3061   // dark warm panel (sunrise/sunset row)
 #define COL_TEXT      0xFFFF   // white
 #define COL_DIM       0x8C71   // dim grey-blue label text
 #define COL_ACCENT    0x05DF   // cyan accent
@@ -406,6 +407,10 @@ static void drawSunRow() {
   tft.fillRect(0, SUN_Y, SCR_W, FC_Y - SUN_Y, COL_BG);
   if (gNow.sunrise == 0 || gNow.sunset == 0) return;
 
+  // Warm rounded panel behind the row (same style as the details panel, a
+  // different colour). Inset 2px above the forecast divider for breathing room.
+  tft.fillRoundRect(2, SUN_Y, SCR_W - 4, FC_Y - SUN_Y - 2, 4, COL_PANEL_SUN);
+
   struct tm *t;
   char rise[12], set[12];
   t = localtime(&gNow.sunrise);
@@ -413,16 +418,16 @@ static void drawSunRow() {
   t = localtime(&gNow.sunset);
   formatTimeOfDay(set, sizeof(set), t);
 
-  int y = (SUN_Y + FC_Y) / 2;          // vertically centred in the band
+  int y = (SUN_Y + FC_Y - 2) / 2;      // vertically centred in the panel
   // sunrise glyph (small sun) at left of centre
   drawSun(tft, 66, y, 7, C_SUN_CORE, C_SUN);
   tft.setTextDatum(ML_DATUM);
   tft.setTextFont(2);
-  tft.setTextColor(COL_DIM, COL_BG);   // grey sunrise/sunset text
+  tft.setTextColor(COL_TEXT, COL_PANEL_SUN);   // times sit on the warm panel
   tft.drawString(rise, 78, y);
 
-  // sunset glyph (moon) right of centre
-  drawMoon(tft, 156, y, 8, C_MOON, COL_BG);
+  // sunset glyph (moon) right of centre; carve the crescent with the panel bg
+  drawMoon(tft, 156, y, 8, C_MOON, COL_PANEL_SUN);
   tft.drawString(set, 168, y);
 }
 
