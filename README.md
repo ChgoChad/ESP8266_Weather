@@ -64,9 +64,75 @@ D5 and D7. DC/RST are configurable (defaults chosen to avoid the boot pins).
 
 The ESP8266 ADC (`A0`) reads 0–1 V; NodeMCU/Wemos boards add an on-board
 divider so the header pin reads 0–3.3 V. To measure a Li-ion cell (≤4.2 V),
-add an **external divider** so the pin never exceeds its safe input, then set
-`BATTERY_ENABLED true` in `config.h` and calibrate `ADC_CAL`. If left
-disabled the status bar shows a mains/USB plug glyph instead of a battery.
+add an **external divider** so the pin never exceeds its safe input, then
+enable it in `config.h` and calibrate `ADC_CAL`. If left disabled the status
+bar shows a mains/USB plug glyph instead of a battery.
+
+> **Enable with `1`, not `true`.** The sketch guards this with
+> `#if BATTERY_ENABLED`. In the C preprocessor an undefined identifier such as
+> `true` evaluates to **0**, so `#define BATTERY_ENABLED true` would silently
+> leave battery monitoring *disabled*. Use the integer:
+> `#define BATTERY_ENABLED 1`.
+
+#### Powering from an 18650 + TP4056 charger
+
+Use a **protected** TP4056 module — the kind with `OUT+ / OUT-` pads (two
+small ICs near `B-`), which adds over-discharge/short protection and
+load-sharing:
+
+```
+   USB 5V ──► IN+  IN-              (charge input)
+  18650 + ──► B+
+  18650 - ──► B-
+             OUT+ ──► [boost to 5V] ──► NodeMCU VIN
+             OUT- ─────────────────────► NodeMCU GND   (common ground)
+```
+
+A single cell is 3.0–4.2 V, which is below the dropout of the NodeMCU's
+on-board 3.3 V regulator, so it browns out during WiFi transmits if fed
+directly. Boost `OUT+` to 5 V into `VIN` (e.g. an MT3608), and add a ~470 µF
+cap across VIN→GND to absorb current spikes. (A bare ESP-12E with no on-board
+regulator instead needs a 3.3 V buck/LDO into the 3V3 pin.)
+
+#### Battery-sense divider
+
+Tap the cell voltage through an external divider into `A0`:
+
+```
+ OUT+ (battery) ──[ R1 = 220k ]──┬──[ R2 = 100k ]── GND
+                                 │
+                                A0
+```
+
+`OUT-`/`B-`, the divider's bottom leg, and the NodeMCU GND must all be the
+**same ground**. Tap `OUT+` (not `IN+`) so the reading follows the cell.
+
+The reading is valid regardless of how the board is currently powered — the
+ESP8266 ADC references its own internal ~1.0 V reference, not the supply rail,
+so a reading taken while the board runs off its USB port matches one taken on
+battery. Note that while the cell is *charging*, `OUT+` sits near 4.2 V, so
+the indicator correctly reads full.
+
+#### Calibrating `ADC_CAL`
+
+The sketch computes `volts = raw * ADC_CAL` (where `raw` is the average of 8
+`analogRead(A0)` samples) and maps it between `BATTERY_EMPTY_V` and
+`BATTERY_FULL_V`. So `ADC_CAL` must convert the raw count back into *actual
+battery volts*. The shipped `4.2/1023` is only a placeholder — it ignores both
+the external divider and the NodeMCU's internal A0 divider loading it, so it
+must be measured:
+
+1. Set `BATTERY_ENABLED 1`, flash, open Serial at 115200.
+2. Measure the real cell voltage at `OUT+` with a multimeter (e.g. `3.85 V`).
+3. Read the averaged raw count — temporarily print it from `batteryPercent()`,
+   e.g. `Serial.printf("raw=%.1f\n", raw);` (say it shows `~612`).
+4. Set `#define ADC_CAL (3.85f / 612.0f)` — i.e.
+   `measured_volts / raw_reading`.
+5. Reflash and confirm the on-screen % tracks the meter as the cell drains.
+
+`BATTERY_FULL_V 4.20` / `BATTERY_EMPTY_V 3.30` are sensible defaults; raise
+`EMPTY_V` toward 3.4–3.5 V if you want the gauge to reach 0 % before the cell
+is deeply discharged.
 
 ## Software setup
 
