@@ -60,13 +60,14 @@
 #define HDR_Y         30       // city / date row (raised under the angled divider)
 #define MAIN_Y        46       // main block top
 #define ICON_CX       44       // weather icon centre x (smaller icon)
-#define ICON_CY       77       // weather icon centre y
-#define ICON_R        24       // weather icon radius (was 44)
+#define ICON_CY       82       // weather icon centre y (centred in its column)
+#define ICON_R        25       // weather icon radius (was 44)
 #define TEMP_X        90       // big temperature left edge
 #define TEMP_Y        46
+#define HILO_X       176       // hi/lo stack, right side of the main row
 #define DET_Y        121       // details panel top
-#define DET_H         40
-#define SUN_Y        161       // sunrise/sunset row (padded band 161..188)
+#define DET_H         42
+#define SUN_Y        163       // sunrise/sunset row (padded band 163..188)
 #define FC_Y         188       // forecast strip top
 
 // Angled status-bar divider: flat under the big clock on the left, then it
@@ -262,19 +263,8 @@ static void drawStatusBar() {
   tft.drawLine(0, DIV_LEFT_Y, DIV_KNEE_X, DIV_LEFT_Y, COL_DIVIDER);
   tft.drawLine(DIV_KNEE_X, DIV_LEFT_Y, DIV_KNEE_END, DIV_RIGHT_Y, COL_DIVIDER);
   tft.drawLine(DIV_KNEE_END, DIV_RIGHT_Y, SCR_W, DIV_RIGHT_Y, COL_DIVIDER);
-}
 
-// ---------------------------------------------------------------------------
-//  Header : city (left) + date (right)
-// ---------------------------------------------------------------------------
-static void drawHeader() {
-  tft.fillRect(0, HDR_Y, SCR_W, MAIN_Y - HDR_Y, COL_BG);
-
-  tft.setTextDatum(TL_DATUM);
-  tft.setTextColor(COL_ACCENT, COL_BG);
-  tft.setTextFont(2);
-  tft.drawString(gNow.city, 4, HDR_Y);
-
+  // date tucked into the bar just after the angle (small, left of the icons)
   if (gTimeSynced) {
     time_t now = time(nullptr);
     struct tm *t = localtime(&now);
@@ -284,10 +274,24 @@ static void drawHeader() {
     char d[20];
     snprintf(d, sizeof(d), "%s %d %s", wd[t->tm_wday], t->tm_mday,
              mo[t->tm_mon]);
-    tft.setTextDatum(TR_DATUM);
+    tft.setTextDatum(MR_DATUM);
+    tft.setTextFont(1);
     tft.setTextColor(COL_DIM, COL_BG);
-    tft.drawString(d, SCR_W - 4, HDR_Y);
+    tft.drawString(d, batX - 45 - 4, 6);   // right-aligned just left of wifi
   }
+}
+
+// ---------------------------------------------------------------------------
+//  Header : city (left) + date (right)
+// ---------------------------------------------------------------------------
+static void drawHeader() {
+  // City only; the date now lives in the status bar after the angle.
+  tft.fillRect(0, HDR_Y, SCR_W, MAIN_Y - HDR_Y, COL_BG);
+
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(COL_ACCENT, COL_BG);
+  tft.setTextFont(2);
+  tft.drawString(gNow.city, 4, HDR_Y);
 }
 
 // ---------------------------------------------------------------------------
@@ -336,13 +340,10 @@ static void drawMain() {
   drawDegStr("Feels ", (int)lroundf(gNow.feels),
              TEMP_X, TEMP_Y + 55, COL_DIM, COL_BG);
 
-  // hi / lo (under the icon)
-  int hx = 4;
-  int hy = ICON_CY + ICON_R + 2;
+  // hi / lo stacked on the right of the row (leaves the icon uncrowded)
   tft.setTextFont(2);
-  hx = drawDegStr("H:", (int)lroundf(gNow.tmax), hx, hy, COL_DIM, COL_BG);
-  hx += 6;
-  drawDegStr("L:", (int)lroundf(gNow.tmin), hx, hy, COL_DIM, COL_BG);
+  drawDegStr("H:", (int)lroundf(gNow.tmax), HILO_X, TEMP_Y + 4,  COL_DIM, COL_BG);
+  drawDegStr("L:", (int)lroundf(gNow.tmin), HILO_X, TEMP_Y + 22, COL_DIM, COL_BG);
 }
 
 // ---------------------------------------------------------------------------
@@ -356,10 +357,10 @@ static void drawDetailCell(int x, int w, const char *label,
   int cx = x + w / 2;
   tft.setTextFont(2);
   tft.setTextColor(COL_DIM, COL_PANEL);
-  tft.drawString(label, cx, DET_Y + 3);
+  tft.drawString(label, cx, DET_Y + 5);     // more padding above the title
   tft.setTextColor(COL_TEXT, COL_PANEL);
-  tft.setTextFont(2);                       // value now font 2 (was font 4)
-  tft.drawString(value, cx, DET_Y + 23);    // extra gap below the title
+  tft.setTextFont(2);
+  tft.drawString(value, cx, DET_Y + 23);    // tighter title->value gap
 }
 
 static void drawDetails() {
