@@ -298,7 +298,12 @@ static void drawStatusBar() {
 // ---------------------------------------------------------------------------
 static void drawHeader() {
   // City only; the date lives in the status bar, up in the angle notch.
-  tft.fillRect(0, HDR_Y, SCR_W, MAIN_Y - HDR_Y, COL_BG);
+  // Clear just the city's column (left of the temperature). The big
+  // temperature rises a few px above MAIN_Y into this band, and this header is
+  // redrawn on the once-a-minute refresh without drawMain(); clearing the full
+  // width here would erase the top of the temperature. drawMain() owns the
+  // temperature column.
+  tft.fillRect(0, HDR_Y, TEMP_X, MAIN_Y - HDR_Y, COL_BG);
 
   // Location marker pin to the left of the city name (head disc + hole +
   // tapering point), vertically centred in the header band.
@@ -326,7 +331,17 @@ static void drawHeader() {
 //  Main block : weather icon + big temperature + description
 // ---------------------------------------------------------------------------
 static void drawMain() {
+  // Draw the big temperature a few px above the row anchor so it sits slightly
+  // below the centre of the date->description band with padding beneath it.
+  // The description/feels/hi-lo stay anchored to TEMP_Y.
+  int tempY = TEMP_Y - 5;
+
+  // Clear the main block, plus the strip the temperature rises into above
+  // MAIN_Y. drawHeader() deliberately leaves the temperature's column alone
+  // (so the once-a-minute header refresh can't erase it), so drawMain() must
+  // clear that strip itself for the temperature's column.
   tft.fillRect(0, MAIN_Y, SCR_W, DET_Y - MAIN_Y - 2, COL_BG);
+  tft.fillRect(TEMP_X, tempY, SCR_W - TEMP_X, MAIN_Y - tempY, COL_BG);
 
   // weather icon
   drawWeatherIcon(tft, gNow.icon, ICON_CX, ICON_CY, ICON_R, COL_BG);
@@ -337,10 +352,6 @@ static void drawMain() {
   char tbuf[6];
   snprintf(tbuf, sizeof(tbuf), "%d", tval);
 
-  // Draw the number a little higher than the row anchor so it sits slightly
-  // below the centre of the date->description band and gains padding beneath
-  // it (the description below stays anchored to TEMP_Y).
-  int tempY = TEMP_Y - 5;
   tft.setTextDatum(TL_DATUM);
   tft.setTextColor(COL_TEXT, COL_BG);
   tft.setFreeFont(TEMP_FONT);
