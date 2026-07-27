@@ -261,8 +261,9 @@ static void drawStatusBar() {
   }
   tft.setTextDatum(ML_DATUM);
   tft.setTextColor(COL_TEXT, COL_BG);
-  tft.setTextFont(4);                     // larger clock (was font 2)
+  tft.setFreeFont(&FreeSansBold12pt7b);   // clock: a touch smaller than font 4
   tft.drawString(clk, 6, 15);
+  tft.setTextFont(2);                     // restore a classic font
 
   // right cluster: battery then wifi (battery draws its % to its own left).
   // Top-justified to the screen edge rather than centred on the big clock.
