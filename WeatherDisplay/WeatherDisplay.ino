@@ -49,6 +49,8 @@
 #define COL_GOOD      0x2FE8   // green
 #define COL_BAD       0xF9A6   // red
 #define COL_DIVIDER   0x2945   // faint divider line
+#define COL_HI        0xFB40   // warm - high temperature (orange)
+#define COL_LO        0x3D9F   // cool - low temperature (blue)
 
 // ---------------------------------------------------------------------------
 //  Layout constants (screen is 240 x 240)
@@ -56,18 +58,31 @@
 #define SCR_W        240
 #define SCR_H        240
 
-#define BAR_H         24       // status bar height
-#define HDR_Y         28       // city / date row
-#define MAIN_Y        50       // main block top
-#define ICON_CX       58       // weather icon centre x
-#define ICON_CY       92       // weather icon centre y
-#define ICON_R        44       // weather icon radius
-#define TEMP_X       112       // big temperature left edge
-#define TEMP_Y        56
-#define DET_Y        134       // details panel top
-#define DET_H         40
-#define SUN_Y        178       // sunrise/sunset row
-#define FC_Y         196       // forecast strip top
+#define BAR_H         32       // status bar height (taller for a bigger clock)
+#define HDR_Y         30       // city / date row (raised under the angled divider)
+#define MAIN_Y        46       // main block top
+#define ICON_CX       44       // weather icon centre x (smaller icon)
+#define ICON_CY       82       // weather icon centre y (centred in its column)
+#define ICON_R        25       // weather icon radius (was 44)
+#define TEMP_X        90       // big temperature left edge
+#define TEMP_Y        46
+#define HILO_X       182       // hi/lo stack, right-justified (H/L stay aligned)
+#define DET_Y        121       // details panel top
+#define DET_H         42
+#define SUN_Y        163       // sunrise/sunset row (padded band 163..188)
+#define FC_Y         188       // forecast strip top
+
+// Angled status-bar divider: flat under the big clock on the left, then it
+// steps up to sit just under the small top-justified icons on the right.
+#define DIV_LEFT_Y    29       // under the clock
+#define DIV_RIGHT_Y   13       // under the icons
+#define DIV_KNEE_X    92       // where the flat-left segment starts rising
+#define DIV_KNEE_END  114      // where it reaches the upper flat segment
+
+// Big temperature uses a GFX free font (~34px) instead of the classic 48px
+// font 6, so the "feels like" line below it is no longer clipped. Requires
+// LOAD_GFXFF in the TFT_eSPI setup (see User_Setup_ST7789.h).
+#define TEMP_FONT     (&FreeSansBold24pt7b)
 
 TFT_eSPI tft = TFT_eSPI();
 
@@ -170,36 +185,35 @@ static int batteryPercent() {
 //  Status bar : clock (left), WiFi bars + battery (right)
 // ---------------------------------------------------------------------------
 static void drawWifi(int x, int y) {
+  // small signal glyph: four 2px bars in a ~11x9 area
   int bars = wifiBars();
-  int bw = 4, gap = 2, base = y + 14;
+  int bw = 2, gap = 1, base = y + 9;
   for (int i = 0; i < 4; i++) {
-    int h = 4 + i * 3;
+    int h = 2 + i * 2;                 // 2,4,6,8
     int bx = x + i * (bw + gap);
     uint16_t c = (i < bars) ? COL_ACCENT : COL_PANEL2;
     tft.fillRect(bx, base - h, bw, h, c);
   }
   if (bars == 0) {
     // little "x" to indicate no connection
-    tft.drawLine(x, y + 2, x + 8, y + 10, COL_BAD);
-    tft.drawLine(x + 8, y + 2, x, y + 10, COL_BAD);
+    tft.drawLine(x, y + 2, x + 6, y + 8, COL_BAD);
+    tft.drawLine(x + 6, y + 2, x, y + 8, COL_BAD);
   }
 }
 
 static void drawBattery(int x, int y) {
-  int w = 26, h = 13;
+  int w = 16, h = 8;                   // small battery body
   int pct = batteryPercent();
 
   // body + terminal
   tft.drawRect(x, y, w, h, COL_TEXT);
-  tft.fillRect(x + w, y + 3, 2, h - 6, COL_TEXT);
+  tft.fillRect(x + w, y + 2, 1, h - 4, COL_TEXT);
 
   if (pct < 0) {
-    // no battery -> plug / mains glyph inside the body
+    // no battery -> tiny plug / mains glyph inside the body
     int cx = x + w / 2, cy = y + h / 2;
-    tft.fillRect(cx - 5, cy - 2, 6, 4, COL_ACCENT);
-    tft.drawLine(cx + 1, cy, cx + 5, cy, COL_ACCENT);
-    tft.drawLine(cx - 5, cy - 4, cx - 5, cy - 2, COL_ACCENT);
-    tft.drawLine(cx - 2, cy - 4, cx - 2, cy - 2, COL_ACCENT);
+    tft.fillRect(cx - 3, cy - 1, 4, 3, COL_ACCENT);
+    tft.drawLine(cx + 1, cy, cx + 4, cy, COL_ACCENT);
     return;
   }
 
@@ -207,16 +221,16 @@ static void drawBattery(int x, int y) {
   if (pct <= 20)      c = COL_BAD;
   else if (pct <= 50) c = COL_WARN;
 
-  int fillw = (w - 4) * pct / 100;
-  tft.fillRect(x + 2, y + 2, fillw, h - 4, c);
+  int fillw = (w - 3) * pct / 100;
+  if (fillw > 0) tft.fillRect(x + 1, y + 1, fillw, h - 2, c);
 
-  // percentage text to the left of the icon
+  // small percentage text to the left of the icon
   tft.setTextDatum(MR_DATUM);
   tft.setTextColor(COL_TEXT, COL_BG);
-  tft.setTextFont(2);
+  tft.setTextFont(1);
   char buf[6];
   snprintf(buf, sizeof(buf), "%d%%", pct);
-  tft.drawString(buf, x - 4, y + h / 2);
+  tft.drawString(buf, x - 3, y + h / 2);
 }
 
 static void drawStatusBar() {
@@ -238,42 +252,49 @@ static void drawStatusBar() {
   }
   tft.setTextDatum(ML_DATUM);
   tft.setTextColor(COL_TEXT, COL_BG);
-  tft.setTextFont(2);
-  tft.drawString(clk, 4, BAR_H / 2);
+  tft.setTextFont(4);                     // larger clock (was font 2)
+  tft.drawString(clk, 6, 15);
 
-  // right cluster: battery then wifi (battery draws its % to its own left)
-  int batX = SCR_W - 30;
-  int batY = (BAR_H - 13) / 2;
-  drawBattery(batX, batY);
-  drawWifi(batX - 58, (BAR_H - 16) / 2);
+  // right cluster: battery then wifi (battery draws its % to its own left).
+  // Top-justified to the screen edge rather than centred on the big clock.
+  int batX = SCR_W - 20;
+  drawBattery(batX, 2);
+  drawWifi(batX - 45, 2);
 
-  tft.drawFastHLine(0, BAR_H, SCR_W, COL_DIVIDER);
-}
+  // angled divider: flat beneath the clock, rising to sit under the icons
+  tft.drawLine(0, DIV_LEFT_Y, DIV_KNEE_X, DIV_LEFT_Y, COL_DIVIDER);
+  tft.drawLine(DIV_KNEE_X, DIV_LEFT_Y, DIV_KNEE_END, DIV_RIGHT_Y, COL_DIVIDER);
+  tft.drawLine(DIV_KNEE_END, DIV_RIGHT_Y, SCR_W, DIV_RIGHT_Y, COL_DIVIDER);
 
-// ---------------------------------------------------------------------------
-//  Header : city (left) + date (right)
-// ---------------------------------------------------------------------------
-static void drawHeader() {
-  tft.fillRect(0, HDR_Y, SCR_W, 20, COL_BG);
-
-  tft.setTextDatum(TL_DATUM);
-  tft.setTextColor(COL_ACCENT, COL_BG);
-  tft.setTextFont(2);
-  tft.drawString(gNow.city, 4, HDR_Y);
-
+  // date in the notch after the angle: sits just below the right segment and
+  // stays above the flat-left segment (does not droop past the bar height)
   if (gTimeSynced) {
     time_t now = time(nullptr);
     struct tm *t = localtime(&now);
     static const char *wd[] = {"Sun","Mon","Tue","Wed","Thu","Fri","Sat"};
     static const char *mo[] = {"Jan","Feb","Mar","Apr","May","Jun",
                               "Jul","Aug","Sep","Oct","Nov","Dec"};
-    char d[20];
-    snprintf(d, sizeof(d), "%s %d %s", wd[t->tm_wday], t->tm_mday,
-             mo[t->tm_mon]);
-    tft.setTextDatum(TR_DATUM);
+    char d[24];
+    snprintf(d, sizeof(d), "%s, %s %d, %d", wd[t->tm_wday], mo[t->tm_mon],
+             t->tm_mday, t->tm_year + 1900);
+    tft.setTextDatum(TL_DATUM);
+    tft.setTextFont(2);
     tft.setTextColor(COL_DIM, COL_BG);
-    tft.drawString(d, SCR_W - 4, HDR_Y);
+    tft.drawString(d, DIV_KNEE_END + 1, DIV_RIGHT_Y + 1);
   }
+}
+
+// ---------------------------------------------------------------------------
+//  Header : city (left) + date (right)
+// ---------------------------------------------------------------------------
+static void drawHeader() {
+  // City only; the date lives in the status bar, up in the angle notch.
+  tft.fillRect(0, HDR_Y, SCR_W, MAIN_Y - HDR_Y, COL_BG);
+
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(COL_ACCENT, COL_BG);
+  tft.setTextFont(2);
+  tft.drawString(gNow.city, 4, HDR_Y);
 }
 
 // ---------------------------------------------------------------------------
@@ -285,24 +306,26 @@ static void drawMain() {
   // weather icon
   drawWeatherIcon(tft, gNow.icon, ICON_CX, ICON_CY, ICON_R, COL_BG);
 
-  // big temperature
+  // big temperature (GFX free font, ~34px - smaller than the old 48px so
+  // the "feels like" line below has room and is no longer clipped)
   int tval = (int)lroundf(gNow.temp);
   char tbuf[6];
   snprintf(tbuf, sizeof(tbuf), "%d", tval);
 
   tft.setTextDatum(TL_DATUM);
   tft.setTextColor(COL_TEXT, COL_BG);
-  tft.setTextFont(6);                    // 48px numeric font
+  tft.setFreeFont(TEMP_FONT);
   tft.drawString(tbuf, TEMP_X, TEMP_Y);
   int tw = tft.textWidth(tbuf);
+  tft.setTextFont(2);                    // back to classic fonts
 
   // degree ring + unit letter
-  int dx = TEMP_X + tw + 6;
-  tft.drawCircle(dx + 5, TEMP_Y + 8, 5, COL_TEXT);
-  tft.drawCircle(dx + 5, TEMP_Y + 8, 4, COL_TEXT);
-  tft.setTextFont(4);
+  int dx = TEMP_X + tw + 5;
+  tft.drawCircle(dx + 5, TEMP_Y + 7, 5, COL_TEXT);
+  tft.drawCircle(dx + 5, TEMP_Y + 7, 4, COL_TEXT);
+  tft.setTextDatum(TL_DATUM);
   tft.setTextColor(COL_DIM, COL_BG);
-  tft.drawString(tempUnit(), dx + 14, TEMP_Y + 4);
+  tft.drawString(tempUnit(), dx + 13, TEMP_Y + 4);
 
   // description
   tft.setTextDatum(TL_DATUM);
@@ -313,40 +336,36 @@ static void drawMain() {
   strncpy(desc, gNow.desc, sizeof(desc));
   desc[sizeof(desc) - 1] = 0;
   if (desc[0] >= 'a' && desc[0] <= 'z') desc[0] -= 32;
-  tft.drawString(desc, TEMP_X, TEMP_Y + 50);
+  tft.drawString(desc, TEMP_X, TEMP_Y + 37);
 
   // feels-like (below the condition text)
   tft.setTextFont(2);
   drawDegStr("Feels ", (int)lroundf(gNow.feels),
-             TEMP_X, TEMP_Y + 68, COL_DIM, COL_BG);
+             TEMP_X, TEMP_Y + 55, COL_DIM, COL_BG);
 
-  // hi / lo (under the icon)
-  int hx = ICON_CX - ICON_R + 2;
-  int hy = ICON_CY + ICON_R + 8;
+  // hi / lo stacked on the right of the row (leaves the icon uncrowded).
+  // "H"/"L" share HILO_X so they stay vertically aligned whatever the value;
+  // warm colour for the high, cool colour for the low.
   tft.setTextFont(2);
-  hx = drawDegStr("H:", (int)lroundf(gNow.tmax), hx, hy, COL_DIM, COL_BG);
-  hx += 6;
-  drawDegStr("L:", (int)lroundf(gNow.tmin), hx, hy, COL_DIM, COL_BG);
+  drawDegStr("H:", (int)lroundf(gNow.tmax), HILO_X, TEMP_Y + 4,  COL_HI, COL_BG);
+  drawDegStr("L:", (int)lroundf(gNow.tmin), HILO_X, TEMP_Y + 22, COL_LO, COL_BG);
 }
 
 // ---------------------------------------------------------------------------
 //  Details panel : humidity | wind | pressure
 // ---------------------------------------------------------------------------
+// One stat cell: a small dim title with a padded gap to a smaller value
+// (units folded into the title to keep the value uncluttered).
 static void drawDetailCell(int x, int w, const char *label,
-                           const char *value, const char *sub) {
+                           const char *value) {
   tft.setTextDatum(TC_DATUM);
   int cx = x + w / 2;
   tft.setTextFont(2);
   tft.setTextColor(COL_DIM, COL_PANEL);
-  tft.drawString(label, cx, DET_Y + 4);
+  tft.drawString(label, cx, DET_Y + 5);     // more padding above the title
   tft.setTextColor(COL_TEXT, COL_PANEL);
-  tft.setTextFont(4);
-  tft.drawString(value, cx, DET_Y + 16);
-  if (sub && sub[0]) {
-    tft.setTextFont(1);
-    tft.setTextColor(COL_DIM, COL_PANEL);
-    tft.drawString(sub, cx, DET_Y + 34);
-  }
+  tft.setTextFont(2);
+  tft.drawString(value, cx, DET_Y + 23);    // tighter title->value gap
 }
 
 static void drawDetails() {
@@ -354,17 +373,17 @@ static void drawDetails() {
   tft.fillRoundRect(2, DET_Y, SCR_W - 4, DET_H, 4, COL_PANEL);
   int colw = (SCR_W - 4) / 3;
 
-  char v[16], s[16];
+  char t[16], v[16];
 
   snprintf(v, sizeof(v), "%d%%", gNow.humidity);
-  drawDetailCell(2 + 0 * colw, colw, "HUMIDITY", v, "");
+  drawDetailCell(2 + 0 * colw, colw, "HUMIDITY", v);
 
-  snprintf(v, sizeof(v), "%d", (int)lroundf(gNow.wind));
-  snprintf(s, sizeof(s), "%s %s", windUnit(), compass(gNow.windDeg));
-  drawDetailCell(2 + 1 * colw, colw, "WIND", v, s);
+  snprintf(t, sizeof(t), "WIND %s", windUnit());
+  snprintf(v, sizeof(v), "%d %s", (int)lroundf(gNow.wind), compass(gNow.windDeg));
+  drawDetailCell(2 + 1 * colw, colw, t, v);
 
   snprintf(v, sizeof(v), "%d", gNow.pressure);
-  drawDetailCell(2 + 2 * colw, colw, "PRESSURE", v, "hPa");
+  drawDetailCell(2 + 2 * colw, colw, "PRESS hPa", v);
 
   // vertical dividers
   tft.drawFastVLine(2 + colw,     DET_Y + 4, DET_H - 8, COL_DIVIDER);
@@ -375,7 +394,9 @@ static void drawDetails() {
 //  Sunrise / sunset row
 // ---------------------------------------------------------------------------
 static void drawSunRow() {
-  tft.fillRect(0, SUN_Y, SCR_W, 16, COL_BG);
+  // Clear the whole padded band (SUN_Y .. forecast top) so the row has
+  // breathing room above and below its content.
+  tft.fillRect(0, SUN_Y, SCR_W, FC_Y - SUN_Y, COL_BG);
   if (gNow.sunrise == 0 || gNow.sunset == 0) return;
 
   struct tm *t;
@@ -385,12 +406,12 @@ static void drawSunRow() {
   t = localtime(&gNow.sunset);
   snprintf(set, sizeof(set), "%02d:%02d", t->tm_hour, t->tm_min);
 
-  int y = SUN_Y + 8;
+  int y = (SUN_Y + FC_Y) / 2;          // vertically centred in the band
   // sunrise glyph (small sun) at left of centre
   drawSun(tft, 66, y, 7, C_SUN_CORE, C_SUN);
   tft.setTextDatum(ML_DATUM);
   tft.setTextFont(2);
-  tft.setTextColor(COL_TEXT, COL_BG);
+  tft.setTextColor(COL_DIM, COL_BG);   // grey sunrise/sunset text
   tft.drawString(rise, 78, y);
 
   // sunset glyph (moon) right of centre
@@ -414,7 +435,7 @@ static void drawForecast() {
       tft.setTextDatum(TC_DATUM);
       tft.setTextFont(2);
       tft.setTextColor(COL_DIM, COL_BG);
-      tft.drawString("--", cx, FC_Y + 20);
+      tft.drawString("--", cx, FC_Y + 30);
       continue;
     }
 
@@ -428,24 +449,25 @@ static void drawForecast() {
     struct tm *lt = localtime(&tt);
     static const char *wd[] = {"Sun","Mon","Tue","Wed","Thu","Fri","Sat"};
 
+    // day label (top), with clear space below it before the icon row
     tft.setTextDatum(TC_DATUM);
     tft.setTextFont(2);
     tft.setTextColor(COL_TEXT, COL_BG);
-    tft.drawString(wd[lt->tm_wday], cx, FC_Y + 6);
+    tft.drawString(wd[lt->tm_wday], cx, FC_Y + 4);
 
-    drawWeatherIcon(tft, gDays[i].icon, cx, FC_Y + 30, 15, COL_BG);
+    // icon + hi/lo stack share the same vertical centre so they line up.
+    int rowCy  = FC_Y + 37;            // common centre of the icon and stack
+    int iconCx = cx - 13;              // icon on the left of the cell
+    int hlx    = cx + 3;               // hi/lo stack just to its right
 
-    // hi/lo centred, degrees drawn as rings
+    drawWeatherIcon(tft, gDays[i].icon, iconCx, rowCy, 10, COL_BG);
+
     int hiv = (int)lroundf(gDays[i].tmax);
     int lov = (int)lroundf(gDays[i].tmin);
-    char a[8], b[10];
-    snprintf(a, sizeof(a), "%d", hiv);
-    snprintf(b, sizeof(b), "/%d", lov);
     tft.setTextFont(1);
-    int wtot = tft.textWidth(a) + 8 + tft.textWidth(b) + 8;
-    int fx = cx - wtot / 2;
-    fx = drawDegStr("",  hiv, fx, FC_Y + 46, COL_DIM, COL_BG);
-    drawDegStr("/", lov, fx, FC_Y + 46, COL_DIM, COL_BG);
+    drawDegStr("", hiv, hlx, rowCy - 11, COL_HI, COL_BG);   // high (warm), top
+    tft.drawFastHLine(hlx, rowCy, 14, COL_DIVIDER);         // faint separator
+    drawDegStr("", lov, hlx, rowCy + 2,  COL_LO, COL_BG);   // low (cool), bottom
   }
 }
 
