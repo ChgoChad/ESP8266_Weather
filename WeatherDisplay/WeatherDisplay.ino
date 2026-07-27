@@ -419,16 +419,34 @@ static void drawSunRow() {
   formatTimeOfDay(set, sizeof(set), t);
 
   int y = (SUN_Y + FC_Y - 2) / 2;      // vertically centred in the panel
-  // sunrise glyph (small sun) at left of centre
-  drawSun(tft, 66, y, 7, C_SUN_CORE, C_SUN);
-  tft.setTextDatum(ML_DATUM);
-  tft.setTextFont(2);
-  tft.setTextColor(COL_TEXT, COL_PANEL_SUN);   // times sit on the warm panel
-  tft.drawString(rise, 78, y);
 
-  // sunset glyph (moon) right of centre; carve the crescent with the panel bg
-  drawMoon(tft, 156, y, 8, C_MOON, COL_PANEL_SUN);
-  tft.drawString(set, 168, y);
+  // Times in a slightly smaller free font. Measure the rendered widths so the
+  // whole sunrise+sunset cluster can be centred left-to-right on the screen
+  // (the width changes with the 12/24-hour format).
+  tft.setTextDatum(ML_DATUM);
+  tft.setFreeFont(&FreeSans9pt7b);
+  tft.setTextColor(COL_TEXT, COL_PANEL_SUN);   // times sit on the warm panel
+
+  const int rSun  = 6, rMoon = 7;      // glyph radii
+  const int gGlyph = 6;                // gap: glyph -> its time
+  const int gPair  = 18;               // gap: sunrise pair -> sunset pair
+  int wr = tft.textWidth(rise);
+  int ws = tft.textWidth(set);
+  int total = 2 * rSun + gGlyph + wr + gPair + 2 * rMoon + gGlyph + ws;
+  int x = (SCR_W - total) / 2;         // left edge of the centred cluster
+
+  // sunrise: sun glyph then time
+  drawSun(tft, x + rSun, y, rSun, C_SUN_CORE, C_SUN);
+  x += 2 * rSun + gGlyph;
+  tft.drawString(rise, x, y);
+  x += wr + gPair;
+
+  // sunset: moon glyph then time (crescent carved with the panel bg)
+  drawMoon(tft, x + rMoon, y, rMoon, C_MOON, COL_PANEL_SUN);
+  x += 2 * rMoon + gGlyph;
+  tft.drawString(set, x, y);
+
+  tft.setTextFont(2);                  // restore the classic font for later draws
 }
 
 // ---------------------------------------------------------------------------
