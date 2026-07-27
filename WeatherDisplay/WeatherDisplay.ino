@@ -299,10 +299,26 @@ static void drawHeader() {
   // City only; the date lives in the status bar, up in the angle notch.
   tft.fillRect(0, HDR_Y, SCR_W, MAIN_Y - HDR_Y, COL_BG);
 
+  // Location marker pin to the left of the city name (head disc + hole +
+  // tapering point), vertically centred in the header band.
+  const int px = 8, py = 35;                 // pin head centre
+  tft.fillCircle(px, py, 4, COL_ACCENT);
+  tft.fillTriangle(px - 4, py + 1, px + 4, py + 1, px, py + 9, COL_ACCENT);
+  tft.fillCircle(px, py, 1, COL_BG);         // hole in the head
+
+  // City name in upper case (uppercase in place; ASCII a-z only).
+  char city[24];
+  size_t i = 0;
+  for (; gNow.city[i] && i < sizeof(city) - 1; i++) {
+    char c = gNow.city[i];
+    city[i] = (c >= 'a' && c <= 'z') ? (char)(c - 32) : c;
+  }
+  city[i] = '\0';
+
   tft.setTextDatum(TL_DATUM);
   tft.setTextColor(COL_ACCENT, COL_BG);
   tft.setTextFont(2);
-  tft.drawString(gNow.city, 4, HDR_Y);
+  tft.drawString(city, 16, HDR_Y);
 }
 
 // ---------------------------------------------------------------------------
