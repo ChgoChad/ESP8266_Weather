@@ -175,36 +175,35 @@ static int batteryPercent() {
 //  Status bar : clock (left), WiFi bars + battery (right)
 // ---------------------------------------------------------------------------
 static void drawWifi(int x, int y) {
+  // small signal glyph: four 2px bars in a ~11x9 area
   int bars = wifiBars();
-  int bw = 4, gap = 2, base = y + 14;
+  int bw = 2, gap = 1, base = y + 9;
   for (int i = 0; i < 4; i++) {
-    int h = 4 + i * 3;
+    int h = 2 + i * 2;                 // 2,4,6,8
     int bx = x + i * (bw + gap);
     uint16_t c = (i < bars) ? COL_ACCENT : COL_PANEL2;
     tft.fillRect(bx, base - h, bw, h, c);
   }
   if (bars == 0) {
     // little "x" to indicate no connection
-    tft.drawLine(x, y + 2, x + 8, y + 10, COL_BAD);
-    tft.drawLine(x + 8, y + 2, x, y + 10, COL_BAD);
+    tft.drawLine(x, y + 2, x + 6, y + 8, COL_BAD);
+    tft.drawLine(x + 6, y + 2, x, y + 8, COL_BAD);
   }
 }
 
 static void drawBattery(int x, int y) {
-  int w = 26, h = 13;
+  int w = 16, h = 8;                   // small battery body
   int pct = batteryPercent();
 
   // body + terminal
   tft.drawRect(x, y, w, h, COL_TEXT);
-  tft.fillRect(x + w, y + 3, 2, h - 6, COL_TEXT);
+  tft.fillRect(x + w, y + 2, 1, h - 4, COL_TEXT);
 
   if (pct < 0) {
-    // no battery -> plug / mains glyph inside the body
+    // no battery -> tiny plug / mains glyph inside the body
     int cx = x + w / 2, cy = y + h / 2;
-    tft.fillRect(cx - 5, cy - 2, 6, 4, COL_ACCENT);
-    tft.drawLine(cx + 1, cy, cx + 5, cy, COL_ACCENT);
-    tft.drawLine(cx - 5, cy - 4, cx - 5, cy - 2, COL_ACCENT);
-    tft.drawLine(cx - 2, cy - 4, cx - 2, cy - 2, COL_ACCENT);
+    tft.fillRect(cx - 3, cy - 1, 4, 3, COL_ACCENT);
+    tft.drawLine(cx + 1, cy, cx + 4, cy, COL_ACCENT);
     return;
   }
 
@@ -212,16 +211,16 @@ static void drawBattery(int x, int y) {
   if (pct <= 20)      c = COL_BAD;
   else if (pct <= 50) c = COL_WARN;
 
-  int fillw = (w - 4) * pct / 100;
-  tft.fillRect(x + 2, y + 2, fillw, h - 4, c);
+  int fillw = (w - 3) * pct / 100;
+  if (fillw > 0) tft.fillRect(x + 1, y + 1, fillw, h - 2, c);
 
-  // percentage text to the left of the icon
+  // small percentage text to the left of the icon
   tft.setTextDatum(MR_DATUM);
   tft.setTextColor(COL_TEXT, COL_BG);
-  tft.setTextFont(2);
+  tft.setTextFont(1);
   char buf[6];
   snprintf(buf, sizeof(buf), "%d%%", pct);
-  tft.drawString(buf, x - 4, y + h / 2);
+  tft.drawString(buf, x - 3, y + h / 2);
 }
 
 static void drawStatusBar() {
@@ -247,10 +246,10 @@ static void drawStatusBar() {
   tft.drawString(clk, 6, BAR_H / 2);
 
   // right cluster: battery then wifi (battery draws its % to its own left)
-  int batX = SCR_W - 30;
-  int batY = (BAR_H - 13) / 2;
+  int batX = SCR_W - 20;
+  int batY = (BAR_H - 8) / 2;
   drawBattery(batX, batY);
-  drawWifi(batX - 58, (BAR_H - 16) / 2);
+  drawWifi(batX - 45, (BAR_H - 9) / 2);
 
   tft.drawFastHLine(0, BAR_H, SCR_W, COL_DIVIDER);
 }
