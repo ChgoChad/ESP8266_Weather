@@ -50,6 +50,7 @@
 #define COL_GOOD      0x2FE8   // green
 #define COL_BAD       0xF9A6   // red
 #define COL_DIVIDER   0x2945   // faint divider line
+#define COL_DIVIDER_HI 0x8410  // higher-contrast divider (reads on panel + bg)
 #define COL_HI        0xFB40   // warm - high temperature (orange)
 #define COL_LO        0x3D9F   // cool - low temperature (blue)
 
@@ -410,8 +411,8 @@ static void drawDetails() {
   drawDetailCell(2 + 2 * colw, colw, "PRESS hPa", v);
 
   // vertical dividers
-  tft.drawFastVLine(2 + colw,     DET_Y + 4, DET_H - 8, COL_DIVIDER);
-  tft.drawFastVLine(2 + 2 * colw, DET_Y + 4, DET_H - 8, COL_DIVIDER);
+  tft.drawFastVLine(2 + colw,     DET_Y + 4, DET_H - 8, COL_DIVIDER_HI);
+  tft.drawFastVLine(2 + 2 * colw, DET_Y + 4, DET_H - 8, COL_DIVIDER_HI);
 }
 
 // ---------------------------------------------------------------------------
@@ -512,7 +513,7 @@ static void drawForecast() {
     int lov = (int)lroundf(gDays[i].tmin);
     tft.setTextFont(1);
     drawDegStr("", hiv, hlx, rowCy - 11, COL_HI, COL_BG);   // high (warm), top
-    tft.drawFastHLine(hlx, rowCy, 14, COL_DIVIDER);         // faint separator
+    tft.drawFastHLine(hlx, rowCy, 14, COL_DIVIDER_HI);      // hi/lo separator
     drawDegStr("", lov, hlx, rowCy + 2,  COL_LO, COL_BG);   // low (cool), bottom
   }
 }
