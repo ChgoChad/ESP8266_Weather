@@ -47,10 +47,12 @@
 // Fonts used by the weather GUI
 #define LOAD_GLCD    // Font 1, 8px
 #define LOAD_FONT2   // Font 2, 16px
-#define LOAD_FONT4   // Font 4, 26px
-#define LOAD_FONT6   // Font 6, 48px numeric (big temperature)
+#define LOAD_FONT4   // Font 4, 26px (clock + details)
+#define LOAD_FONT6   // Font 6, 48px numeric (optional)
 #define LOAD_FONT7   // Font 7, 7-seg 48px (optional)
 #define LOAD_FONT8   // Font 8, 75px numeric (optional)
+#define LOAD_GFXFF   // FreeFonts - REQUIRED: the big temperature uses
+                     // FreeSansBold24pt7b for a cleaner ~34px hero number
 #define SMOOTH_FONT
 
 // SPI clock: 40 MHz is reliable on most ESP8266 + ST7789 wiring.

@@ -6,28 +6,26 @@ OpenWeatherMap and renders a clean dashboard with vector weather icons, a
 3-day forecast, and on-screen **WiFi signal** and **battery level**
 indicators.
 
-![layout](docs/layout.txt)
-
 ## What's on screen
 
 ```
 ┌──────────────────────────────────────────┐
-│ 14:35            ▂▄▆█  [====75%]│  status  │  clock · wifi · battery
+│ 14:35           ▂▄▆█   75% [===]│  status  │  big clock · wifi · battery
 ├──────────────────────────────────────────┤
 │ London                     Sat 26 Jul     │  city · date
-│                                            │
-│    \ | /        23°C                       │
-│   -- O --    Partly Cloudy                 │  icon · temp · condition
-│    / | \     Feels 21°                     │
-│  H:25° L:17°                               │  feels-like · hi/lo
+│    \ | /       23°C                        │
+│   -- O --   Partly Cloudy                  │  small icon · temp · condition
+│    / | \    Feels 21°                      │
+│  H:25° L:17°                               │  hi/lo (under the icon)
 │  ┌──────────┬──────────┬──────────┐        │
-│  │ HUMIDITY │   WIND   │ PRESSURE │        │  details panel
-│  │   62%    │    4     │   1013   │        │
-│  │          │ m/s NW   │   hPa    │        │
+│  │ HUMIDITY │ WIND m/s │ PRESS hPa│        │  details (padded, smaller
+│  │          │          │          │        │  values with a clear gap
+│  │   62%    │   4 NW   │   1013   │        │  below each title)
 │  └──────────┴──────────┴──────────┘        │
 │        ☀ 06:12          ☾ 20:45            │  sunrise · sunset
 │  ────────────────────────────────────      │
 │    Sun          Mon          Tue           │  3-day forecast
+│                                            │  (padding above/below icons)
 │    ☁            🌧            ☀             │
 │   24°/16°      21°/15°      26°/18°         │
 └──────────────────────────────────────────┘
@@ -94,6 +92,10 @@ disabled the status bar shows a mains/USB plug glyph instead of a battery.
   fields the UI needs are kept in RAM — comfortable within the ESP8266 heap.
 - Weather refreshes every 10 min (`WEATHER_UPDATE_INTERVAL_MS`); the clock
   and indicators refresh every minute without a network call.
+- The large temperature uses the `FreeSansBold24pt7b` GFX free font, so the
+  TFT_eSPI setup **must** define `LOAD_GFXFF` (already set in
+  `User_Setup_ST7789.h`). This keeps the hero number crisp at a size that
+  leaves room for the "feels like" line beneath it.
 - If colours look inverted, see the inversion note in
   `User_Setup_ST7789.h`. If the image is offset by a few pixels, some ST7789
   panels need a column/row offset — TFT_eSPI handles the common 240×240
