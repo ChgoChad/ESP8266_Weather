@@ -51,8 +51,8 @@
 #define COL_BAD       0xF9A6   // red
 #define COL_DIVIDER   0x2945   // faint divider line
 #define COL_DIVIDER_HI 0x8410  // higher-contrast divider (reads on panel + bg)
-#define COL_HI        0xFB40   // warm - high temperature (orange)
-#define COL_LO        0x3D9F   // cool - low temperature (blue)
+#define COL_HI        0xD3EA   // warm - high temperature (muted orange)
+#define COL_LO        0x6CD8   // cool - low temperature (muted blue)
 
 // ---------------------------------------------------------------------------
 //  Layout constants (screen is 240 x 240)
