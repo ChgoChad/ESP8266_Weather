@@ -379,18 +379,62 @@ static void drawMain() {
 // ---------------------------------------------------------------------------
 //  Details panel : humidity | wind | pressure
 // ---------------------------------------------------------------------------
-// One stat cell: a small dim title with a padded gap to a smaller value
-// (units folded into the title to keep the value uncluttered).
+// Small ~10px metric glyphs drawn before each value, all on the panel bg.
+enum { IC_HUMID, IC_WIND, IC_PRESS };
+
+static void drawDropIcon(TFT_eSPI &g, int cx, int cy, uint16_t col) {
+  // teardrop: rounded bulb with an apex pointing up
+  g.fillCircle(cx, cy + 2, 4, col);
+  g.fillTriangle(cx - 4, cy + 2, cx + 4, cy + 2, cx, cy - 5, col);
+}
+
+static void drawWindIcon(TFT_eSPI &g, int cx, int cy, uint16_t col) {
+  // three gust lines, the top and bottom curling back on themselves
+  g.drawFastHLine(cx - 6, cy - 3, 9, col);
+  g.drawLine(cx + 3, cy - 3, cx + 2, cy - 5, col);   // hook up
+  g.drawFastHLine(cx - 6, cy,     11, col);
+  g.drawFastHLine(cx - 6, cy + 3, 7, col);
+  g.drawLine(cx + 1, cy + 3, cx,  cy + 5, col);       // hook down
+}
+
+static void drawGaugeIcon(TFT_eSPI &g, int cx, int cy, uint16_t col) {
+  // barometer dial: ring, hub, needle pointing up-right
+  g.drawCircle(cx, cy, 5, col);
+  g.fillCircle(cx, cy, 1, col);
+  g.drawLine(cx, cy, cx + 3, cy - 3, col);
+}
+
+static void drawDetailIcon(TFT_eSPI &g, int id, int cx, int cy, uint16_t col) {
+  switch (id) {
+    case IC_HUMID: drawDropIcon(g, cx, cy, col);  break;
+    case IC_WIND:  drawWindIcon(g, cx, cy, col);  break;
+    case IC_PRESS: drawGaugeIcon(g, cx, cy, col); break;
+  }
+}
+
+// One stat cell: a small dim title, then a metric icon followed by the value.
+// The icon+value pair is centred as a group so padding stays even and nothing
+// crosses the cell dividers.
 static void drawDetailCell(int x, int w, const char *label,
-                           const char *value) {
-  tft.setTextDatum(TC_DATUM);
+                           const char *value, int icon) {
   int cx = x + w / 2;
+
+  // title (centred)
+  tft.setTextDatum(TC_DATUM);
   tft.setTextFont(2);
   tft.setTextColor(COL_DIM, COL_PANEL);
-  tft.drawString(label, cx, DET_Y + 5);     // more padding above the title
-  tft.setTextColor(COL_TEXT, COL_PANEL);
+  tft.drawString(label, cx, DET_Y + 5);
+
+  // value row: icon + value, centred together
+  const int iconW = 10, gap = 4;
+  int vy = DET_Y + 23;                         // value top (TL datum)
   tft.setTextFont(2);
-  tft.drawString(value, cx, DET_Y + 23);    // tighter title->value gap
+  int vw = tft.textWidth(value);
+  int gx = cx - (iconW + gap + vw) / 2;        // left edge of the group
+  drawDetailIcon(tft, icon, gx + iconW / 2, vy + 7, COL_ACCENT);
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(COL_TEXT, COL_PANEL);
+  tft.drawString(value, gx + iconW + gap, vy);
 }
 
 static void drawDetails() {
@@ -401,14 +445,14 @@ static void drawDetails() {
   char t[16], v[16];
 
   snprintf(v, sizeof(v), "%d%%", gNow.humidity);
-  drawDetailCell(2 + 0 * colw, colw, "HUMIDITY", v);
+  drawDetailCell(2 + 0 * colw, colw, "HUMIDITY", v, IC_HUMID);
 
   snprintf(t, sizeof(t), "WIND %s", windUnit());
   snprintf(v, sizeof(v), "%d %s", (int)lroundf(gNow.wind), compass(gNow.windDeg));
-  drawDetailCell(2 + 1 * colw, colw, t, v);
+  drawDetailCell(2 + 1 * colw, colw, t, v, IC_WIND);
 
   snprintf(v, sizeof(v), "%d", gNow.pressure);
-  drawDetailCell(2 + 2 * colw, colw, "PRESS hPa", v);
+  drawDetailCell(2 + 2 * colw, colw, "PRESS hPa", v, IC_PRESS);
 
   // vertical dividers
   tft.drawFastVLine(2 + colw,     DET_Y + 4, DET_H - 8, COL_DIVIDER_HI);
