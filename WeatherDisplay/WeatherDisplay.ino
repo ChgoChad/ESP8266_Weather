@@ -298,7 +298,12 @@ static void drawStatusBar() {
 // ---------------------------------------------------------------------------
 static void drawHeader() {
   // City only; the date lives in the status bar, up in the angle notch.
-  tft.fillRect(0, HDR_Y, SCR_W, MAIN_Y - HDR_Y, COL_BG);
+  // Clear just the city's column (left of the temperature). The big
+  // temperature rises a few px above MAIN_Y into this band, and this header is
+  // redrawn on the once-a-minute refresh without drawMain(); clearing the full
+  // width here would erase the top of the temperature. drawMain() owns the
+  // temperature column.
+  tft.fillRect(0, HDR_Y, TEMP_X, MAIN_Y - HDR_Y, COL_BG);
 
   // Location marker pin to the left of the city name (head disc + hole +
   // tapering point), vertically centred in the header band.
@@ -326,7 +331,17 @@ static void drawHeader() {
 //  Main block : weather icon + big temperature + description
 // ---------------------------------------------------------------------------
 static void drawMain() {
+  // Draw the big temperature a few px above the row anchor so it sits slightly
+  // below the centre of the date->description band with padding beneath it.
+  // The description/feels/hi-lo stay anchored to TEMP_Y.
+  int tempY = TEMP_Y - 5;
+
+  // Clear the main block, plus the strip the temperature rises into above
+  // MAIN_Y. drawHeader() deliberately leaves the temperature's column alone
+  // (so the once-a-minute header refresh can't erase it), so drawMain() must
+  // clear that strip itself for the temperature's column.
   tft.fillRect(0, MAIN_Y, SCR_W, DET_Y - MAIN_Y - 2, COL_BG);
+  tft.fillRect(TEMP_X, tempY, SCR_W - TEMP_X, MAIN_Y - tempY, COL_BG);
 
   // weather icon
   drawWeatherIcon(tft, gNow.icon, ICON_CX, ICON_CY, ICON_R, COL_BG);
@@ -340,17 +355,17 @@ static void drawMain() {
   tft.setTextDatum(TL_DATUM);
   tft.setTextColor(COL_TEXT, COL_BG);
   tft.setFreeFont(TEMP_FONT);
-  tft.drawString(tbuf, TEMP_X, TEMP_Y);
+  tft.drawString(tbuf, TEMP_X, tempY);
   int tw = tft.textWidth(tbuf);
   tft.setTextFont(2);                    // back to classic fonts
 
   // degree ring + unit letter
   int dx = TEMP_X + tw + 5;
-  tft.drawCircle(dx + 5, TEMP_Y + 7, 5, COL_TEXT);
-  tft.drawCircle(dx + 5, TEMP_Y + 7, 4, COL_TEXT);
+  tft.drawCircle(dx + 5, tempY + 7, 5, COL_TEXT);
+  tft.drawCircle(dx + 5, tempY + 7, 4, COL_TEXT);
   tft.setTextDatum(TL_DATUM);
   tft.setTextColor(COL_DIM, COL_BG);
-  tft.drawString(tempUnit(), dx + 13, TEMP_Y + 4);
+  tft.drawString(tempUnit(), dx + 13, tempY + 4);
 
   // description
   tft.setTextDatum(TL_DATUM);
@@ -481,11 +496,11 @@ static void drawSunRow() {
 
   int y = (SUN_Y + FC_Y - 2) / 2;      // vertically centred in the panel
 
-  // Times in a slightly smaller free font. Measure the rendered widths so the
-  // whole sunrise+sunset cluster can be centred left-to-right on the screen
-  // (the width changes with the 12/24-hour format).
+  // Times in the classic font 2, matching the details-panel values. Measure
+  // the rendered widths so the whole sunrise+sunset cluster can be centred
+  // left-to-right on the screen (the width changes with the 12/24-hour format).
   tft.setTextDatum(ML_DATUM);
-  tft.setFreeFont(&FreeSans9pt7b);
+  tft.setTextFont(2);
   tft.setTextColor(COL_TEXT, COL_PANEL_SUN);   // times sit on the warm panel
 
   const int rSun  = 6, rMoon = 7;      // glyph radii
