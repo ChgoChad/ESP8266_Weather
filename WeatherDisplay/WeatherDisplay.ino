@@ -245,11 +245,11 @@ static void drawStatusBar() {
   tft.setTextFont(4);                     // larger clock (was font 2)
   tft.drawString(clk, 6, BAR_H / 2);
 
-  // right cluster: battery then wifi (battery draws its % to its own left)
+  // right cluster: battery then wifi (battery draws its % to its own left).
+  // Top-justified to the screen edge rather than centred on the big clock.
   int batX = SCR_W - 20;
-  int batY = (BAR_H - 8) / 2;
-  drawBattery(batX, batY);
-  drawWifi(batX - 45, (BAR_H - 9) / 2);
+  drawBattery(batX, 2);
+  drawWifi(batX - 45, 2);
 
   tft.drawFastHLine(0, BAR_H, SCR_W, COL_DIVIDER);
 }
