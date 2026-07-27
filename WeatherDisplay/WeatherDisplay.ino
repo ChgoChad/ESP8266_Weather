@@ -57,17 +57,24 @@
 #define SCR_H        240
 
 #define BAR_H         32       // status bar height (taller for a bigger clock)
-#define HDR_Y         33       // city / date row
-#define MAIN_Y        49       // main block top
+#define HDR_Y         30       // city / date row (raised under the angled divider)
+#define MAIN_Y        46       // main block top
 #define ICON_CX       44       // weather icon centre x (smaller icon)
-#define ICON_CY       80       // weather icon centre y
+#define ICON_CY       77       // weather icon centre y
 #define ICON_R        24       // weather icon radius (was 44)
 #define TEMP_X        90       // big temperature left edge
-#define TEMP_Y        49
-#define DET_Y        124       // details panel top
+#define TEMP_Y        46
+#define DET_Y        121       // details panel top
 #define DET_H         40
-#define SUN_Y        164       // sunrise/sunset row (padded band 164..188)
+#define SUN_Y        161       // sunrise/sunset row (padded band 161..188)
 #define FC_Y         188       // forecast strip top
+
+// Angled status-bar divider: flat under the big clock on the left, then it
+// steps up to sit just under the small top-justified icons on the right.
+#define DIV_LEFT_Y    29       // under the clock
+#define DIV_RIGHT_Y   13       // under the icons
+#define DIV_KNEE_X    92       // where the flat-left segment starts rising
+#define DIV_KNEE_END  114      // where it reaches the upper flat segment
 
 // Big temperature uses a GFX free font (~34px) instead of the classic 48px
 // font 6, so the "feels like" line below it is no longer clipped. Requires
@@ -243,7 +250,7 @@ static void drawStatusBar() {
   tft.setTextDatum(ML_DATUM);
   tft.setTextColor(COL_TEXT, COL_BG);
   tft.setTextFont(4);                     // larger clock (was font 2)
-  tft.drawString(clk, 6, BAR_H / 2);
+  tft.drawString(clk, 6, 15);
 
   // right cluster: battery then wifi (battery draws its % to its own left).
   // Top-justified to the screen edge rather than centred on the big clock.
@@ -251,7 +258,10 @@ static void drawStatusBar() {
   drawBattery(batX, 2);
   drawWifi(batX - 45, 2);
 
-  tft.drawFastHLine(0, BAR_H, SCR_W, COL_DIVIDER);
+  // angled divider: flat beneath the clock, rising to sit under the icons
+  tft.drawLine(0, DIV_LEFT_Y, DIV_KNEE_X, DIV_LEFT_Y, COL_DIVIDER);
+  tft.drawLine(DIV_KNEE_X, DIV_LEFT_Y, DIV_KNEE_END, DIV_RIGHT_Y, COL_DIVIDER);
+  tft.drawLine(DIV_KNEE_END, DIV_RIGHT_Y, SCR_W, DIV_RIGHT_Y, COL_DIVIDER);
 }
 
 // ---------------------------------------------------------------------------
