@@ -22,7 +22,9 @@ indicators.
 │  │          │          │          │        │  values with a clear gap
 │  │   62%    │   4 NW   │   1013   │        │  below each title)
 │  └──────────┴──────────┴──────────┘        │
-│        ☀ 06:12          ☾ 20:45            │  sunrise · sunset
+│  ┌────────────────────────────────┐        │  sunrise · sunset
+│  │      ☀ 06:12        ☾ 20:45     │        │  (warm-toned box)
+│  └────────────────────────────────┘        │
 │  ────────────────────────────────────      │
 │    Sun          Mon          Tue           │  3-day forecast
 │                                            │  (padding above/below icons)
