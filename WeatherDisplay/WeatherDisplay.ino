@@ -57,16 +57,16 @@
 #define SCR_H        240
 
 #define BAR_H         32       // status bar height (taller for a bigger clock)
-#define HDR_Y         35       // city / date row
-#define MAIN_Y        53       // main block top
+#define HDR_Y         33       // city / date row
+#define MAIN_Y        49       // main block top
 #define ICON_CX       44       // weather icon centre x (smaller icon)
-#define ICON_CY       84       // weather icon centre y
+#define ICON_CY       80       // weather icon centre y
 #define ICON_R        24       // weather icon radius (was 44)
 #define TEMP_X        90       // big temperature left edge
-#define TEMP_Y        53
-#define DET_Y        128       // details panel top
+#define TEMP_Y        49
+#define DET_Y        124       // details panel top
 #define DET_H         40
-#define SUN_Y        170       // sunrise/sunset row
+#define SUN_Y        164       // sunrise/sunset row (padded band 164..188)
 #define FC_Y         188       // forecast strip top
 
 // Big temperature uses a GFX free font (~34px) instead of the classic 48px
@@ -379,7 +379,9 @@ static void drawDetails() {
 //  Sunrise / sunset row
 // ---------------------------------------------------------------------------
 static void drawSunRow() {
-  tft.fillRect(0, SUN_Y, SCR_W, 16, COL_BG);
+  // Clear the whole padded band (SUN_Y .. forecast top) so the row has
+  // breathing room above and below its content.
+  tft.fillRect(0, SUN_Y, SCR_W, FC_Y - SUN_Y, COL_BG);
   if (gNow.sunrise == 0 || gNow.sunset == 0) return;
 
   struct tm *t;
@@ -389,12 +391,12 @@ static void drawSunRow() {
   t = localtime(&gNow.sunset);
   snprintf(set, sizeof(set), "%02d:%02d", t->tm_hour, t->tm_min);
 
-  int y = SUN_Y + 8;
+  int y = (SUN_Y + FC_Y) / 2;          // vertically centred in the band
   // sunrise glyph (small sun) at left of centre
   drawSun(tft, 66, y, 7, C_SUN_CORE, C_SUN);
   tft.setTextDatum(ML_DATUM);
   tft.setTextFont(2);
-  tft.setTextColor(COL_TEXT, COL_BG);
+  tft.setTextColor(COL_DIM, COL_BG);   // grey sunrise/sunset text
   tft.drawString(rise, 78, y);
 
   // sunset glyph (moon) right of centre
