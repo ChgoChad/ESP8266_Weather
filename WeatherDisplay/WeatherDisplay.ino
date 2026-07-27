@@ -233,6 +233,19 @@ static void drawBattery(int x, int y) {
   tft.drawString(buf, x - 3, y + h / 2);
 }
 
+// Format a time-of-day into buf, honouring USE_24_HOUR_CLOCK (12h -> AM/PM).
+// Used by both the status-bar clock and the sunrise/sunset row so they stay
+// consistent. buf should be at least 9 bytes ("12:45 PM" + NUL).
+static void formatTimeOfDay(char *buf, size_t n, const struct tm *t) {
+  if (USE_24_HOUR_CLOCK) {
+    snprintf(buf, n, "%02d:%02d", t->tm_hour, t->tm_min);
+  } else {
+    int h = t->tm_hour % 12; if (h == 0) h = 12;
+    snprintf(buf, n, "%d:%02d %s", h, t->tm_min,
+             t->tm_hour < 12 ? "AM" : "PM");
+  }
+}
+
 static void drawStatusBar() {
   tft.fillRect(0, 0, SCR_W, BAR_H, COL_BG);
 
@@ -241,13 +254,7 @@ static void drawStatusBar() {
   if (gTimeSynced) {
     time_t now = time(nullptr);
     struct tm *t = localtime(&now);
-    if (USE_24_HOUR_CLOCK) {
-      snprintf(clk, sizeof(clk), "%02d:%02d", t->tm_hour, t->tm_min);
-    } else {
-      int h = t->tm_hour % 12; if (h == 0) h = 12;
-      snprintf(clk, sizeof(clk), "%d:%02d %s", h, t->tm_min,
-               t->tm_hour < 12 ? "AM" : "PM");
-    }
+    formatTimeOfDay(clk, sizeof(clk), t);
     gLastMinute = t->tm_min;
   }
   tft.setTextDatum(ML_DATUM);
@@ -400,11 +407,11 @@ static void drawSunRow() {
   if (gNow.sunrise == 0 || gNow.sunset == 0) return;
 
   struct tm *t;
-  char rise[8], set[8];
+  char rise[12], set[12];
   t = localtime(&gNow.sunrise);
-  snprintf(rise, sizeof(rise), "%02d:%02d", t->tm_hour, t->tm_min);
+  formatTimeOfDay(rise, sizeof(rise), t);
   t = localtime(&gNow.sunset);
-  snprintf(set, sizeof(set), "%02d:%02d", t->tm_hour, t->tm_min);
+  formatTimeOfDay(set, sizeof(set), t);
 
   int y = (SUN_Y + FC_Y) / 2;          // vertically centred in the band
   // sunrise glyph (small sun) at left of centre
