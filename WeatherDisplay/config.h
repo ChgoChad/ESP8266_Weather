@@ -85,4 +85,16 @@
 #define SERIAL_BAUD           115200
 #define BACKLIGHT_PIN         -1     // set to a GPIO to control TFT LED, or -1
 
+// ---------------------------------------------------------------------------
+//  Network activity LED
+//  Blinks the ESP-12E's on-board blue LED while the display is talking to the
+//  network (WiFi connect, NTP sync, weather fetch). On the NodeMCU/ESP-12E,
+//  LED_BUILTIN is GPIO2 (the blue LED on the module) and is active-LOW - it
+//  lights when the pin is driven LOW. GPIO2 is not used by the display wiring.
+//  Use 1/0 for NET_LED_ENABLED (it is tested with #if).
+// ---------------------------------------------------------------------------
+#define NET_LED_ENABLED       1              // 0 to disable the activity LED
+#define NET_LED_PIN           LED_BUILTIN    // GPIO2 blue LED on the ESP-12E
+#define NET_LED_ACTIVE_LOW    true           // on-board LED lights when pin LOW
+
 #endif // CONFIG_H
