@@ -60,13 +60,18 @@ D5 and D7. DC/RST are configurable (defaults chosen to avoid the boot pins).
 
 > Power the display from **3V3**, not 5V. The panel logic is 3.3 V.
 
-### Network activity LED
+### Network activity LED (optional, off by default)
 
-The ESP-12E's on-board **blue LED (GPIO2 / `LED_BUILTIN`)** blinks while the
-display is talking to the network — WiFi connect, NTP sync, and each weather
-fetch. GPIO2 is not used by the display wiring. It's active-LOW (lit when the
-pin is LOW) and on by default; disable it or change the pin/polarity via
-`NET_LED_ENABLED` / `NET_LED_PIN` / `NET_LED_ACTIVE_LOW` in `config.h`.
+An LED can blink while the display is talking to the network — WiFi connect,
+NTP sync, and each weather fetch — via `NET_LED_ENABLED` / `NET_LED_PIN` /
+`NET_LED_ACTIVE_LOW` in `config.h`.
+
+> **Do not use `LED_BUILTIN` (GPIO2) for this.** On many of these ST7789
+> builds GPIO2 (D4) is also wired to a display control line, so driving it for
+> the LED blanks the panel. This feature is therefore **disabled by default**.
+> To use it, wire an external LED (+ ~330Ω) to a pin that isn't used by the
+> display — e.g. `D3`/GPIO0, `D6`/GPIO12, or `D0`/GPIO16 — set `NET_LED_PIN` to
+> that pin, and set `NET_LED_ENABLED 1`.
 
 ### Optional: battery monitoring
 
