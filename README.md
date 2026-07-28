@@ -60,6 +60,14 @@ D5 and D7. DC/RST are configurable (defaults chosen to avoid the boot pins).
 
 > Power the display from **3V3**, not 5V. The panel logic is 3.3 V.
 
+### Network activity LED
+
+The ESP-12E's on-board **blue LED (GPIO2 / `LED_BUILTIN`)** blinks while the
+display is talking to the network — WiFi connect, NTP sync, and each weather
+fetch. GPIO2 is not used by the display wiring. It's active-LOW (lit when the
+pin is LOW) and on by default; disable it or change the pin/polarity via
+`NET_LED_ENABLED` / `NET_LED_PIN` / `NET_LED_ACTIVE_LOW` in `config.h`.
+
 ### Optional: battery monitoring
 
 The ESP8266 ADC (`A0`) reads 0–1 V; NodeMCU/Wemos boards add an on-board
