@@ -619,6 +619,14 @@ static inline void netLedWrite(bool on) {
 
 static inline void netLedToggle() { netLedWrite(!gNetLed); }
 
+// One short flash that always returns to OFF, so the pin is never held
+// asserted across a long/blocking operation.
+static void netLedBlink() {
+  netLedWrite(true);
+  delay(25);
+  netLedWrite(false);
+}
+
 static void netLedInit() {
 #if NET_LED_ENABLED
   pinMode(NET_LED_PIN, OUTPUT);
@@ -690,7 +698,7 @@ static bool fetchCurrent() {
   if (!http.begin(client, owmUrl("weather"))) return false;
 
   int code = http.GET();
-  netLedToggle();                // blink: request sent / headers in
+  netLedBlink();                 // brief flash: request sent / headers in
   if (code != HTTP_CODE_OK) {
     Serial.printf("current GET failed: %d\n", code);
     http.end();
@@ -754,7 +762,7 @@ static bool fetchForecast() {
   if (!http.begin(client, owmUrl("forecast"))) return false;
 
   int code = http.GET();
-  netLedToggle();                // blink: request sent / headers in
+  netLedBlink();                 // brief flash: request sent / headers in
   if (code != HTTP_CODE_OK) {
     Serial.printf("forecast GET failed: %d\n", code);
     http.end();
@@ -829,10 +837,8 @@ static bool fetchForecast() {
 
 static void refreshWeather() {
   showMessage("Updating", OWM_CITY, COL_ACCENT);
-  netLedWrite(true);            // network transfer in progress
-  bool ok = fetchCurrent();
+  bool ok = fetchCurrent();     // each fetch flashes the LED at its GET boundary
   fetchForecast();      // best-effort; display still works without it
-  netLedWrite(false);           // transfer done
 
   tft.fillScreen(COL_BG);
   if (!ok) {
