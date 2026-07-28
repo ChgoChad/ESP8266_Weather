@@ -261,7 +261,9 @@ static void drawStatusBar() {
   }
   tft.setTextDatum(ML_DATUM);
   tft.setTextColor(COL_TEXT, COL_BG);
-  tft.setFreeFont(&FreeSansBold12pt7b);   // clock: a touch smaller than font 4
+  // Whole clock (incl. any AM/PM) in one font so the digits and AM/PM are the
+  // same size. FreeSansBold9pt7b is a bit smaller than the 12pt used before.
+  tft.setFreeFont(&FreeSansBold9pt7b);
   tft.drawString(clk, 6, 15);
   tft.setTextFont(2);                     // restore a classic font
 
@@ -271,10 +273,11 @@ static void drawStatusBar() {
   drawBattery(batX, 2);
   drawWifi(batX - 45, 2);
 
-  // angled divider: flat beneath the clock, rising to sit under the icons
-  tft.drawLine(0, DIV_LEFT_Y, DIV_KNEE_X, DIV_LEFT_Y, COL_DIVIDER);
-  tft.drawLine(DIV_KNEE_X, DIV_LEFT_Y, DIV_KNEE_END, DIV_RIGHT_Y, COL_DIVIDER);
-  tft.drawLine(DIV_KNEE_END, DIV_RIGHT_Y, SCR_W, DIV_RIGHT_Y, COL_DIVIDER);
+  // angled divider: flat beneath the clock, rising to sit under the icons.
+  // Higher-contrast colour so it reads clearly on the display.
+  tft.drawLine(0, DIV_LEFT_Y, DIV_KNEE_X, DIV_LEFT_Y, COL_DIVIDER_HI);
+  tft.drawLine(DIV_KNEE_X, DIV_LEFT_Y, DIV_KNEE_END, DIV_RIGHT_Y, COL_DIVIDER_HI);
+  tft.drawLine(DIV_KNEE_END, DIV_RIGHT_Y, SCR_W, DIV_RIGHT_Y, COL_DIVIDER_HI);
 
   // date in the notch after the angle: sits just below the right segment and
   // stays above the flat-left segment (does not droop past the bar height)
