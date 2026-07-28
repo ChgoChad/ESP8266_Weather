@@ -600,6 +600,32 @@ static void showMessage(const char *title, const char *sub, uint16_t col) {
 // ---------------------------------------------------------------------------
 //  Networking
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+//  Network activity LED (blue LED on the ESP-12E, GPIO2 / LED_BUILTIN)
+//  Lit while the display is transferring data over the network so the LED
+//  blinks across the connect / NTP / fetch phases.
+// ---------------------------------------------------------------------------
+static bool gNetLed = false;
+
+static inline void netLedWrite(bool on) {
+#if NET_LED_ENABLED
+  gNetLed = on;
+  // active-low LEDs light when the pin is LOW; XOR folds that in.
+  digitalWrite(NET_LED_PIN, (on ^ NET_LED_ACTIVE_LOW) ? HIGH : LOW);
+#else
+  (void)on;
+#endif
+}
+
+static inline void netLedToggle() { netLedWrite(!gNetLed); }
+
+static void netLedInit() {
+#if NET_LED_ENABLED
+  pinMode(NET_LED_PIN, OUTPUT);
+#endif
+  netLedWrite(false);            // start off
+}
+
 static void connectWiFi() {
   showMessage("Connecting", WIFI_SSID, COL_ACCENT);
   WiFi.mode(WIFI_STA);
@@ -609,6 +635,7 @@ static void connectWiFi() {
   int dots = 0;
   while (WiFi.status() != WL_CONNECTED && millis() - start < 30000) {
     delay(400);
+    netLedToggle();              // blink while connecting
     dots = (dots + 1) % 4;
     char d[5] = "    ";
     for (int i = 0; i < dots; i++) d[i] = '.';
@@ -617,6 +644,7 @@ static void connectWiFi() {
     tft.setTextColor(COL_TEXT, COL_BG);
     tft.drawString(d, SCR_W / 2, SCR_H / 2 + 40);
   }
+  netLedWrite(false);            // stop blinking once the attempt ends
 
   if (WiFi.status() == WL_CONNECTED) {
     Serial.print(F("WiFi connected: "));
@@ -634,8 +662,10 @@ static void syncTime() {
   unsigned long start = millis();
   while (time(nullptr) < 100000UL && millis() - start < 10000) {
     delay(250);
+    netLedToggle();              // blink while waiting on NTP
     Serial.print('.');
   }
+  netLedWrite(false);
   Serial.println();
   gTimeSynced = time(nullptr) > 100000UL;
 }
@@ -660,6 +690,7 @@ static bool fetchCurrent() {
   if (!http.begin(client, owmUrl("weather"))) return false;
 
   int code = http.GET();
+  netLedToggle();                // blink: request sent / headers in
   if (code != HTTP_CODE_OK) {
     Serial.printf("current GET failed: %d\n", code);
     http.end();
@@ -723,6 +754,7 @@ static bool fetchForecast() {
   if (!http.begin(client, owmUrl("forecast"))) return false;
 
   int code = http.GET();
+  netLedToggle();                // blink: request sent / headers in
   if (code != HTTP_CODE_OK) {
     Serial.printf("forecast GET failed: %d\n", code);
     http.end();
@@ -797,8 +829,10 @@ static bool fetchForecast() {
 
 static void refreshWeather() {
   showMessage("Updating", OWM_CITY, COL_ACCENT);
+  netLedWrite(true);            // network transfer in progress
   bool ok = fetchCurrent();
   fetchForecast();      // best-effort; display still works without it
+  netLedWrite(false);           // transfer done
 
   tft.fillScreen(COL_BG);
   if (!ok) {
@@ -821,6 +855,8 @@ void setup() {
   Serial.begin(SERIAL_BAUD);
   delay(100);
   Serial.println(F("\nESP8266 Weather Display"));
+
+  netLedInit();                 // network activity LED off to start
 
 #if BACKLIGHT_PIN >= 0
   pinMode(BACKLIGHT_PIN, OUTPUT);
