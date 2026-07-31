@@ -86,15 +86,21 @@
 #define BACKLIGHT_PIN         -1     // set to a GPIO to control TFT LED, or -1
 
 // ---------------------------------------------------------------------------
-//  Network activity LED
-//  Blinks the ESP-12E's on-board blue LED while the display is talking to the
-//  network (WiFi connect, NTP sync, weather fetch). On the NodeMCU/ESP-12E,
-//  LED_BUILTIN is GPIO2 (the blue LED on the module) and is active-LOW - it
-//  lights when the pin is driven LOW. GPIO2 is not used by the display wiring.
+//  Network activity LED  (DISABLED by default)
+//  Blinks an LED while the display is talking to the network (WiFi connect,
+//  NTP sync, weather fetch).
+//
+//  IMPORTANT: the ESP-12E's on-board blue LED is LED_BUILTIN = GPIO2, but on
+//  many of these ST7789 builds GPIO2 (D4) is ALSO wired to a display control
+//  line, so driving it for the LED blanks the panel. That is why this is OFF
+//  by default. To use it, point NET_LED_PIN at a pin that is NOT used by the
+//  display wiring (a spare GPIO with an external LED + ~330R resistor, e.g.
+//  D3/GPIO0, D6/GPIO12, or D0/GPIO16), then set NET_LED_ENABLED to 1.
+//
 //  Use 1/0 for NET_LED_ENABLED (it is tested with #if).
 // ---------------------------------------------------------------------------
-#define NET_LED_ENABLED       1              // 0 to disable the activity LED
-#define NET_LED_PIN           LED_BUILTIN    // GPIO2 blue LED on the ESP-12E
-#define NET_LED_ACTIVE_LOW    true           // on-board LED lights when pin LOW
+#define NET_LED_ENABLED       0              // 1 to enable (only on a FREE pin)
+#define NET_LED_PIN           LED_BUILTIN    // CHANGE to a spare GPIO if enabling
+#define NET_LED_ACTIVE_LOW    true           // typical on-board LED polarity
 
 #endif // CONFIG_H
