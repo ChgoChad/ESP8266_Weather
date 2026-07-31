@@ -9,8 +9,8 @@
 // ---------------------------------------------------------------------------
 //  WiFi credentials
 // ---------------------------------------------------------------------------
-#define WIFI_SSID       "YOUR_WIFI_SSID"
-#define WIFI_PASSWORD   "YOUR_WIFI_PASSWORD"
+#define WIFI_SSID       "CloudyDaze"
+#define WIFI_PASSWORD   "LetMeIn123"
 
 // ---------------------------------------------------------------------------
 //  OpenWeatherMap  (free account -> https://openweathermap.org/api)
@@ -18,9 +18,9 @@
 //  2. Set your location. Use either a city id / name, OR lat & lon.
 //     Using CITY_NAME is the simplest; find yours at openweathermap.org.
 // ---------------------------------------------------------------------------
-#define OWM_API_KEY     "YOUR_OPENWEATHERMAP_API_KEY"
-#define OWM_CITY        "London,GB"          // e.g. "New York,US"  "Tokyo,JP"
-#define OWM_UNITS       "metric"             // "metric" (C) or "imperial" (F)
+#define OWM_API_KEY     "b52c107514a61a1c2bb1e1949bb465b1"
+#define OWM_CITY        "Chicago"          // e.g. "New York,US"  "Tokyo,JP"
+#define OWM_UNITS       "imperial"             // "metric" (C) or "imperial" (F)
 #define OWM_LANG        "en"
 
 // Derived unit symbols (do not edit) --------------------------------------
@@ -45,9 +45,9 @@
 //  DST_OFFSET_SECONDS is added on top (usually 3600 in summer, else 0).
 // ---------------------------------------------------------------------------
 #define NTP_SERVER            "pool.ntp.org"
-#define TZ_OFFSET_SECONDS     (0)
-#define DST_OFFSET_SECONDS    (0)
-#define USE_24_HOUR_CLOCK     true          // false -> 12h with AM/PM
+#define TZ_OFFSET_SECONDS     (-6*3600)
+#define DST_OFFSET_SECONDS    (3600)
+#define USE_24_HOUR_CLOCK     false          // false -> 12h with AM/PM
 
 // ---------------------------------------------------------------------------
 //  Battery monitoring (optional)
@@ -68,16 +68,18 @@
 //  If you are NOT using a battery, set BATTERY_ENABLED to 0 and the
 //  status bar shows a "USB / mains" plug icon instead. Set to 1 to enable.
 // ---------------------------------------------------------------------------
-#define BATTERY_ENABLED       0     // 0 = disabled (plug icon), 1 = enabled
+#define BATTERY_ENABLED       1     // 0 = disabled (plug icon), 1 = enabled
+#define BATTERY_RAW_PRINT     0
 
 // Li-ion (single cell) voltage range used to compute a 0-100% level.
-#define BATTERY_FULL_V        4.20f
-#define BATTERY_EMPTY_V       3.30f
+#define BATTERY_FULL_V        4.10f
+#define BATTERY_EMPTY_V       2.80f
 
 // Calibration: measured_battery_volts / raw_adc_reading.
 // Read A0 with analogRead() (0..1023) against a known battery voltage and
 // set:  ADC_CAL = known_volts / raw_reading.
-#define ADC_CAL               (4.2f / 1023.0f)
+#define ADC_CAL               (4.1f / 726.0f)
+//#define ADC_CAL                 0.00494828
 
 // ---------------------------------------------------------------------------
 //  Misc
