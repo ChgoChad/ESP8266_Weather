@@ -67,8 +67,8 @@
 #define ICON_CY       82       // weather icon centre y (centred in its column)
 #define ICON_R        25       // weather icon radius (was 44)
 #define TEMP_X        90       // big temperature left edge
-#define TEMP_Y        46
-#define HILO_X       182       // hi/lo stack, right-justified (H/L stay aligned)
+#define TEMP_Y        42
+#define HILO_X       185       // hi/lo stack, right-justified (H/L stay aligned)
 #define DET_Y        121       // details panel top
 #define DET_H         42
 #define SUN_Y        163       // sunrise/sunset row (padded band 163..188)
@@ -93,7 +93,7 @@ TFT_eSPI tft = TFT_eSPI();
 // ---------------------------------------------------------------------------
 struct WeatherNow {
   float   temp        = 0;
-  float   feels        = 0;
+  float   feels       = 0;
   float   tmin        = 0;
   float   tmax        = 0;
   int     humidity    = 0;
@@ -175,6 +175,12 @@ static int batteryPercent() {
   float volts = raw * ADC_CAL;
   float pct = (volts - BATTERY_EMPTY_V) /
               (BATTERY_FULL_V - BATTERY_EMPTY_V) * 100.0f;
+
+  #if BATTERY_RAW_PRINT
+    Serial.printf("bat raw=%.0f volts=%.2f\n", raw, volts);
+    tft.printf("bat raw=%.0f volts=%.2f\n", raw, volts);
+  #endif
+
   if (pct < 0)   pct = 0;
   if (pct > 100) pct = 100;
   return (int)(pct + 0.5f);
@@ -384,7 +390,7 @@ static void drawMain() {
 
   // feels-like (below the condition text)
   tft.setTextFont(2);
-  drawDegStr("Feels ", (int)lroundf(gNow.feels),
+  drawDegStr("Feels Like ", (int)lroundf(gNow.feels),
              TEMP_X, TEMP_Y + 55, COL_DIM, COL_BG);
 
   // hi / lo stacked on the right of the row (leaves the icon uncrowded).
@@ -873,9 +879,9 @@ void setup() {
   tft.setRotation(0);            // 0/2 portrait, 1/3 landscape (240x240)
   tft.fillScreen(COL_BG);
   tft.setTextColor(COL_TEXT, COL_BG);
-
+  
   showMessage("Weather", "Starting up", COL_ACCENT);
-  delay(600);
+  delay(1500);
 
   connectWiFi();
   if (WiFi.status() == WL_CONNECTED) syncTime();
