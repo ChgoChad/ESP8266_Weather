@@ -573,8 +573,8 @@ static void drawForecast() {
 
     // icon + hi/lo stack share the same vertical centre so they line up.
     int rowCy  = FC_Y + 37;            // common centre of the icon and stack
-    int iconCx = cx - 13;              // icon on the left of the cell
-    int hlx    = cx + 3;               // hi/lo stack just to its right
+    int iconCx = cx - 15;              // icon on the left of the cell
+    int hlx    = cx + 5;               // hi/lo stack just to its right
 
     drawWeatherIcon(tft, gDays[i].icon, iconCx, rowCy, 10, COL_BG);
 
@@ -582,8 +582,8 @@ static void drawForecast() {
     int lov = (int)lroundf(gDays[i].tmin);
     tft.setTextFont(1);
     drawDegStr("", hiv, hlx, rowCy - 11, COL_HI, COL_BG);   // high (warm), top
-    tft.drawFastHLine(hlx, rowCy, 14, COL_DIVIDER_HI);      // hi/lo separator
-    drawDegStr("", lov, hlx, rowCy + 2,  COL_LO, COL_BG);   // low (cool), bottom
+    tft.drawFastHLine(hlx, rowCy, 15, COL_DIVIDER_HI);      // hi/lo separator
+    drawDegStr("", lov, hlx, rowCy + 6,  COL_LO, COL_BG);   // low (cool), bottom
   }
 }
 
