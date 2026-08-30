@@ -15,18 +15,42 @@
 #include <TFT_eSPI.h>
 #include <math.h>
 
+// ---------------------------------------------------------------------------
+//  Global UI brightness / contrast
+//
+//  The ST7789 has no contrast or brightness register (unlike an SSD1306 OLED),
+//  and on most 240x240 modules BLK is hard-tied to 3V3 so there is no backlight
+//  PWM either. "Contrast" is therefore done by scaling the colour values: every
+//  foreground colour is dimmed toward the black background, which lowers the
+//  perceived contrast of the whole GUI.
+//
+//  Set UI_BRIGHTNESS in config.h. 100 = full, ~55 = comfortably muted; below
+//  about 30 the 5-bit red/blue channels start to band and colours drift.
+// ---------------------------------------------------------------------------
+#ifndef UI_BRIGHTNESS
+  #define UI_BRIGHTNESS 100
+#endif
+
+// Scale an RGB565 colour by pct (0..100), rounding to nearest. constexpr, so
+// the theme is folded at compile time and costs nothing at runtime.
+constexpr uint16_t dim565(uint16_t c, uint8_t pct) {
+  return (uint16_t)(((((c >> 11) & 0x1F) * pct + 50) / 100) << 11 |
+                    ((((c >>  5) & 0x3F) * pct + 50) / 100) <<  5 |
+                    ((((c      ) & 0x1F) * pct + 50) / 100));
+}
+
 // Theme colours (16-bit 565). Defined here so icons.h is self-contained;
 // the sketch uses the same names.
 #ifndef THEME_COLORS_DEFINED
 #define THEME_COLORS_DEFINED
-  #define C_SUN        0xFDA0   // warm yellow-orange
-  #define C_SUN_CORE   0xFF60   // brighter core
-  #define C_CLOUD      0xC618   // light grey
-  #define C_CLOUD_DK   0x8410   // dark grey
-  #define C_RAIN       0x4D9F   // blue
-  #define C_SNOW       0xFFFF   // white
-  #define C_BOLT       0xFFE0   // yellow
-  #define C_MOON       0xEF7D   // pale
+  static constexpr uint16_t C_SUN      = dim565(0xFDA0, UI_BRIGHTNESS); // warm yellow-orange
+  static constexpr uint16_t C_SUN_CORE = dim565(0xFF60, UI_BRIGHTNESS); // brighter core
+  static constexpr uint16_t C_CLOUD    = dim565(0xC618, UI_BRIGHTNESS); // light grey
+  static constexpr uint16_t C_CLOUD_DK = dim565(0x8410, UI_BRIGHTNESS); // dark grey
+  static constexpr uint16_t C_RAIN     = dim565(0x4D9F, UI_BRIGHTNESS); // blue
+  static constexpr uint16_t C_SNOW     = dim565(0xFFFF, UI_BRIGHTNESS); // white
+  static constexpr uint16_t C_BOLT     = dim565(0xFFE0, UI_BRIGHTNESS); // yellow
+  static constexpr uint16_t C_MOON     = dim565(0xEF7D, UI_BRIGHTNESS); // pale
 #endif
 
 // ---- primitives ------------------------------------------------------------

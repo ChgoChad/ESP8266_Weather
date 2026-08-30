@@ -17,6 +17,10 @@
 // ============================================================================
 // ------------------------------- copy below --------------------------------
 
+// This build has no touch panel and does not use anti-aliased (smooth) fonts,
+// so suppress TFT_eSPI's "TOUCH_CS pin not defined" advisory #warning.
+#define DISABLE_ALL_LIBRARY_WARNINGS
+
 #define ST7789_DRIVER          // Driver for the ST7789 controller
 
 // 240 x 240 panel
@@ -53,7 +57,11 @@
 #define LOAD_FONT8   // Font 8, 75px numeric (optional)
 #define LOAD_GFXFF   // FreeFonts - REQUIRED: the big temperature uses
                      // FreeSansBold24pt7b for a cleaner ~34px hero number
-#define SMOOTH_FONT
+
+// SMOOTH_FONT pulls in Extensions/Smooth_font.* which references the
+// deprecated SPIFFS object (a compile warning on ESP8266 core 3.x) and costs
+// flash. The weather GUI never calls loadFont(), so leave it off.
+//#define SMOOTH_FONT
 
 // SPI clock: 40 MHz is reliable on most ESP8266 + ST7789 wiring.
 #define SPI_FREQUENCY       40000000

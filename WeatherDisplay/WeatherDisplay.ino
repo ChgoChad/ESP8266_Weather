@@ -38,21 +38,25 @@
 
 // ---------------------------------------------------------------------------
 //  UI theme (RGB565)
+//
+//  Every colour is passed through dim565() (see icons.h) so the whole palette
+//  scales with UI_BRIGHTNESS in config.h. The background is black, so dimming
+//  the foregrounds is what actually lowers the display's perceived contrast.
 // ---------------------------------------------------------------------------
-#define COL_BG        0x0000   // black background
-#define COL_PANEL     0x10A2   // dark blue-grey panel
-#define COL_PANEL2    0x18E3   // slightly lighter panel
-#define COL_PANEL_SUN 0x3061   // dark warm panel (sunrise/sunset row)
-#define COL_TEXT      0xFFFF   // white
-#define COL_DIM       0x8C71   // dim grey-blue label text
-#define COL_ACCENT    0x05DF   // cyan accent
-#define COL_WARN      0xFD20   // amber
-#define COL_GOOD      0x2FE8   // green
-#define COL_BAD       0xF9A6   // red
-#define COL_DIVIDER   0x2945   // faint divider line
-#define COL_DIVIDER_HI 0x8410  // higher-contrast divider (reads on panel + bg)
-#define COL_HI        0xD3EA   // warm - high temperature (muted orange)
-#define COL_LO        0x6CD8   // cool - low temperature (muted blue)
+static constexpr uint16_t COL_BG         = 0x0000;                        // black background (never dimmed)
+static constexpr uint16_t COL_PANEL      = dim565(0x10A2, UI_BRIGHTNESS); // dark blue-grey panel
+static constexpr uint16_t COL_PANEL2     = dim565(0x18E3, UI_BRIGHTNESS); // slightly lighter panel
+static constexpr uint16_t COL_PANEL_SUN  = dim565(0x3061, UI_BRIGHTNESS); // dark warm panel (sunrise/sunset row)
+static constexpr uint16_t COL_TEXT       = dim565(0xFFFF, UI_BRIGHTNESS); // white
+static constexpr uint16_t COL_DIM        = dim565(0x8C71, UI_BRIGHTNESS); // dim grey-blue label text
+static constexpr uint16_t COL_ACCENT     = dim565(0x05DF, UI_BRIGHTNESS); // cyan accent
+static constexpr uint16_t COL_WARN       = dim565(0xFD20, UI_BRIGHTNESS); // amber
+static constexpr uint16_t COL_GOOD       = dim565(0x2FE8, UI_BRIGHTNESS); // green
+static constexpr uint16_t COL_BAD        = dim565(0xF9A6, UI_BRIGHTNESS); // red
+static constexpr uint16_t COL_DIVIDER    = dim565(0x2945, UI_BRIGHTNESS); // faint divider line
+static constexpr uint16_t COL_DIVIDER_HI = dim565(0x8410, UI_BRIGHTNESS); // higher-contrast divider (reads on panel + bg)
+static constexpr uint16_t COL_HI         = dim565(0xD3EA, UI_BRIGHTNESS); // warm - high temperature (muted orange)
+static constexpr uint16_t COL_LO         = dim565(0x6CD8, UI_BRIGHTNESS); // cool - low temperature (muted blue)
 
 // ---------------------------------------------------------------------------
 //  Layout constants (screen is 240 x 240)
@@ -640,16 +644,79 @@ static void netLedInit() {
   netLedWrite(false);            // start off
 }
 
+// Decode wl_status_t into something readable in the serial log. The ESP8266
+// core distinguishes "SSID not found" from "wrong password", which is the
+// single most useful clue when a connection never completes.
+static const char *wifiStatusStr(int s) {
+  switch (s) {
+    case WL_IDLE_STATUS:     return "idle";
+    case WL_NO_SSID_AVAIL:   return "SSID not found";
+    case WL_SCAN_COMPLETED:  return "scan completed";
+    case WL_CONNECTED:       return "connected";
+    case WL_CONNECT_FAILED:  return "connect failed";
+    case WL_CONNECTION_LOST: return "connection lost";
+    case WL_WRONG_PASSWORD:  return "wrong password";
+    case WL_DISCONNECTED:    return "disconnected";
+    default:                 return "unknown";
+  }
+}
+
+// List the APs the radio can actually hear and flag the configured SSID.
+// The ESP8266 is 2.4 GHz only, so a 5 GHz-only network simply never appears
+// here - that and a typo'd/case-wrong SSID are the usual culprits.
+static void wifiScanReport() {
+  Serial.println(F("Scanning 2.4GHz networks..."));
+  int n = WiFi.scanNetworks(false, true);   // blocking, include hidden
+  bool found = false;
+  for (int i = 0; i < n; i++) {
+    bool match = (WiFi.SSID(i) == WIFI_SSID);
+    found |= match;
+    Serial.printf("  %c \"%s\"  ch%d  %ld dBm  %s\n", match ? '*' : ' ',
+                  WiFi.SSID(i).c_str(), WiFi.channel(i), (long)WiFi.RSSI(i),
+                  WiFi.encryptionType(i) == ENC_TYPE_NONE ? "open" : "encrypted");
+  }
+  if (n <= 0) {
+    Serial.println(F("  no networks heard at all - antenna or power problem"));
+  } else if (!found) {
+    Serial.printf("  \"%s\" is NOT on the air (check spelling/case, or it is "
+                  "5GHz-only)\n", WIFI_SSID);
+  }
+  WiFi.scanDelete();
+}
+
 static void connectWiFi() {
   showMessage("Connecting", WIFI_SSID, COL_ACCENT);
+
+  // Start from a known-clean radio state. persistent(false) stops the SDK
+  // rewriting credentials to flash on every boot, and dropping any stale
+  // association avoids the SDK silently retrying an old AP.
+  WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  WiFi.hostname(WIFI_HOSTNAME);
+  WiFi.disconnect();
+  delay(100);
+
+  Serial.printf("Connecting to \"%s\" (%d chars of password)\n",
+                WIFI_SSID, (int)strlen(WIFI_PASSWORD));
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
   unsigned long start = millis();
-  int dots = 0;
-  while (WiFi.status() != WL_CONNECTED && millis() - start < 30000) {
+  int dots = 0, last = -1;
+  while (WiFi.status() != WL_CONNECTED &&
+         millis() - start < WIFI_CONNECT_TIMEOUT_MS) {
     delay(400);
     netLedToggle();              // blink while connecting
+
+    // Log every status transition so the serial monitor shows how far the
+    // association actually got rather than just a row of dots.
+    int st = WiFi.status();
+    if (st != last) {
+      Serial.printf("  [%lus] status %d (%s)\n",
+                    (millis() - start) / 1000, st, wifiStatusStr(st));
+      last = st;
+    }
+
     dots = (dots + 1) % 4;
     char d[5] = "    ";
     for (int i = 0; i < dots; i++) d[i] = '.';
@@ -661,11 +728,14 @@ static void connectWiFi() {
   netLedWrite(false);            // stop blinking once the attempt ends
 
   if (WiFi.status() == WL_CONNECTED) {
-    Serial.print(F("WiFi connected: "));
-    Serial.println(WiFi.localIP());
+    Serial.printf("WiFi connected: %s  RSSI %ld dBm  ch%d  gw %s\n",
+                  WiFi.localIP().toString().c_str(), (long)WiFi.RSSI(),
+                  WiFi.channel(), WiFi.gatewayIP().toString().c_str());
   } else {
-    Serial.println(F("WiFi connect failed"));
-    showMessage("WiFi Failed", "Check credentials", COL_BAD);
+    int st = WiFi.status();
+    Serial.printf("WiFi connect failed: status %d (%s)\n", st, wifiStatusStr(st));
+    wifiScanReport();
+    showMessage("WiFi Failed", wifiStatusStr(st), COL_BAD);
     delay(3000);
   }
 }
@@ -892,6 +962,20 @@ void setup() {
 
 void loop() {
   unsigned long nowMs = millis();
+
+  // If we're offline, retry on a short cycle rather than waiting out the full
+  // refresh interval, and pull the data as soon as the link comes back.
+  static unsigned long lastRetry = 0;
+  if (WiFi.status() != WL_CONNECTED &&
+      nowMs - lastRetry >= WIFI_RETRY_INTERVAL_MS) {
+    lastRetry = nowMs;
+    connectWiFi();
+    if (WiFi.status() == WL_CONNECTED) {
+      if (!gTimeSynced) syncTime();
+      refreshWeather();
+      gLastFetch = nowMs;
+    }
+  }
 
   // periodic full refresh
   if (nowMs - gLastFetch >= WEATHER_UPDATE_INTERVAL_MS) {
