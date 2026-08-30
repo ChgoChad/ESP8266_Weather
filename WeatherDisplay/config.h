@@ -9,8 +9,17 @@
 // ---------------------------------------------------------------------------
 //  WiFi credentials
 // ---------------------------------------------------------------------------
+//  NOTE: the ESP8266 radio is 2.4 GHz only. A 5 GHz (or 6 GHz) SSID can never
+//  be joined, even though your phone/laptop sees it. If your router publishes
+//  one "smart" SSID on both bands, either enable band steering compatibility
+//  or create a separate 2.4 GHz SSID. WPA3-only networks are also unsupported
+//  - use WPA2 or WPA2/WPA3 mixed mode.
 #define WIFI_SSID       "CloudyDaze"
 #define WIFI_PASSWORD   "LetMeIn123"
+
+#define WIFI_HOSTNAME           "weather-display"
+#define WIFI_CONNECT_TIMEOUT_MS 30000UL   // per connection attempt
+#define WIFI_RETRY_INTERVAL_MS  60000UL   // how often to retry while offline
 
 // ---------------------------------------------------------------------------
 //  OpenWeatherMap  (free account -> https://openweathermap.org/api)
@@ -86,6 +95,21 @@
 // ---------------------------------------------------------------------------
 #define SERIAL_BAUD           115200
 #define BACKLIGHT_PIN         -1     // set to a GPIO to control TFT LED, or -1
+
+// ---------------------------------------------------------------------------
+//  Display contrast / brightness  (0..100)
+//
+//  The ST7789 has no contrast register, so this scales the whole colour theme
+//  toward the black background instead. Lower = softer, less glaring display.
+//    100  full brightness (original theme)
+//     70  slightly softened
+//     55  comfortably muted, good for a bedside/night display
+//     35  very dim - text is still legible but colours start to band
+//  Below ~30 the 5-bit red/blue channels quantise badly; if you need it darker
+//  than that, wire the panel's BLK pin to a spare GPIO and PWM the backlight
+//  via BACKLIGHT_PIN instead.
+// ---------------------------------------------------------------------------
+#define UI_BRIGHTNESS         55
 
 // ---------------------------------------------------------------------------
 //  Network activity LED  (DISABLED by default)
