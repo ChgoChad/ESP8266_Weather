@@ -10,26 +10,26 @@ indicators.
 
 ```
 ┌──────────────────────────────────────────┐
-│ 14:35           ▂▄▆█   75% [===]│  status  │  big clock · wifi · battery
+│ 14:35                 ▂▄▆█   75% [===]│  │  big clock · wifi · battery
 ├──────────────────────────────────────────┤
-│ London                     Sat 26 Jul     │  city · date
-│    \ | /       23°C                        │
-│   -- O --   Partly Cloudy                  │  small icon · temp · condition
-│    / | \    Feels 21°                      │
-│  H:25° L:17°                               │  hi/lo (under the icon)
-│  ┌──────────┬──────────┬──────────┐        │
-│  │ HUMIDITY │ WIND m/s │ PRESS hPa│        │  details (padded, smaller
-│  │          │          │          │        │  values with a clear gap
-│  │   62%    │   4 NW   │   1013   │        │  below each title)
-│  └──────────┴──────────┴──────────┘        │
-│  ┌────────────────────────────────┐        │  sunrise · sunset
-│  │      ☀ 06:12        ☾ 20:45     │        │  (warm-toned box)
-│  └────────────────────────────────┘        │
-│  ────────────────────────────────────      │
-│    Sun          Mon          Tue           │  3-day forecast
-│                                            │  (padding above/below icons)
-│    ☁            🌧            ☀             │
-│   24°/16°      21°/15°      26°/18°         │
+│ London                     Sat 26 Jul    │  city · date
+│    \ | /       23°C                      │
+│   -- O --   Partly Cloudy                │  small icon · temp · condition
+│    / | \    Feels 21°                    │
+│  H:25° L:17°                             │  hi/lo (under the icon)
+│  ┌──────────┬──────────┬──────────┐      │
+│  │ HUMIDITY │ WIND m/s │ PRESS hPa│      │  details (padded, smaller
+│  │          │          │          │      │  values with a clear gap
+│  │   62%    │   4 NW   │   1013   │      │  below each title)
+│  └──────────┴──────────┴──────────┘      │
+│  ┌────────────────────────────────┐      │  sunrise · sunset
+│  │      ☀ 06:12        ☾ 20:45    │      │  (warm-toned box)
+│  └────────────────────────────────┘      │
+│  ────────────────────────────────────    │
+│    Sun          Mon          Tue         │  3-day forecast
+│                                          │  (padding above/below icons)
+│    ☁            🌧            ☀          │
+│   24°/16°      21°/15°      26°/18°      │  hi/lo temperature
 └──────────────────────────────────────────┘
 ```
 
