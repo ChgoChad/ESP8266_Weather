@@ -42,7 +42,7 @@ A weather-station GUI for a **240×240 ST7789 IPS TFT** driven by an
 │    Sun          Mon          Tue         │  3-day forecast
 │                                          │  (padding above/below icons)
 │    ☁            🌧            ☀          │
-│   24°/16°      21°/15°      26°/18°      │.  hi/lo temperature forecast
+│   24°/16°      21°/15°      26°/18°      │  hi/lo temperature forecast
 └──────────────────────────────────────────┘
 ```
 
@@ -51,7 +51,7 @@ A weather-station GUI for a **240×240 ST7789 IPS TFT** driven by an
 | File | Purpose |
 |------|---------|
 | `WeatherDisplay/WeatherDisplay.ino` | Main sketch: WiFi, OpenWeatherMap fetch, all drawing. |
-| `WeatherDisplay/config.h` | **Edit this** — WiFi, API key, city, units, timezone, battery. |
+| `WeatherDisplay/config.example.h` | Copy to `config.h` and edit — WiFi, API key, city, units, timezone, battery. |
 | `WeatherDisplay/icons.h` | Vector weather icons (no bitmap assets). |
 | `WeatherDisplay/User_Setup_ST7789.h` | TFT_eSPI configuration to copy into the library. |
 
@@ -171,7 +171,7 @@ is deeply discharged.
    library (see the header of that file for the two options). This is the
    step people most often miss — the sketch will compile but show a blank or
    garbled screen without it.
-4. **Edit `WeatherDisplay/config.h`**:
+4. Copy `WeatherDisplay/config.example.h` to `WeatherDisplay/config.h`, then edit it:
    - `WIFI_SSID` / `WIFI_PASSWORD`
    - `OWM_API_KEY` — free key from <https://openweathermap.org/api>
    - `OWM_CITY` — e.g. `"New York,US"`, and `OWM_UNITS` (`metric`/`imperial`)
