@@ -109,7 +109,7 @@
 //  than that, wire the panel's BLK pin to a spare GPIO and PWM the backlight
 //  via BACKLIGHT_PIN instead.
 // ---------------------------------------------------------------------------
-#define UI_BRIGHTNESS         55
+#define UI_BRIGHTNESS         100
 
 // ---------------------------------------------------------------------------
 //  Network activity LED  (DISABLED by default)
@@ -125,7 +125,7 @@
 //
 //  Use 1/0 for NET_LED_ENABLED (it is tested with #if).
 // ---------------------------------------------------------------------------
-#define NET_LED_ENABLED       0              // 1 to enable (only on a FREE pin)
+#define NET_LED_ENABLED       0             // 1 to enable (only on a FREE pin)
 #define NET_LED_PIN           LED_BUILTIN    // CHANGE to a spare GPIO if enabling
 #define NET_LED_ACTIVE_LOW    true           // typical on-board LED polarity
 
