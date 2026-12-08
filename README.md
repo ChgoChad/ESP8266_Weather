@@ -1,16 +1,29 @@
 # ESP8266 Weather Display (240×240 ST7789 / TFT_eSPI)
 
 A weather-station GUI for a **240×240 ST7789 IPS TFT** driven by an
-**ESP8266 NodeMCU (ESP-12E)** using **TFT_eSPI**. It pulls live data from
-OpenWeatherMap and renders a clean dashboard with vector weather icons, a
-3-day forecast, and on-screen **WiFi signal** and **battery level**
-indicators.
+**ESP8266 NodeMCU (ESP-12E)** using **TFT_eSPI**. 
+
+### **Features** 
+- Pulls live weather data from **[OpenWeatherMap.org](https://openweathermap.org)** (API key required)
+- Time of Day is pulled from **pool.ntp.org** (No API key needed)
+- Renders a clean dashboard
+- Vector weather icons
+- 3-day forecast
+- Sunrise and Sunset times
+- On-screen **WiFi signal** strength
+- **battery level** indicators
 
 ## What's on screen
 
+**Screenshot [240x240 Display]**
+
+<img width="440" height="440" alt="image" src="https://github.com/user-attachments/assets/b3e11716-705f-4890-9843-faa66cd49809" />
+
+**Description**
+
 ```
 ┌──────────────────────────────────────────┐
-│ 14:35                 ▂▄▆█   75% [===]│  │  big clock · wifi · battery
+│ 14:35                    ▂▄▆█   75% [===]│  big clock · wifi · battery
 ├──────────────────────────────────────────┤
 │ London                     Sat 26 Jul    │  city · date
 │    \ | /       23°C                      │
@@ -29,7 +42,7 @@ indicators.
 │    Sun          Mon          Tue         │  3-day forecast
 │                                          │  (padding above/below icons)
 │    ☁            🌧            ☀          │
-│   24°/16°      21°/15°      26°/18°      │  hi/lo temperature
+│   24°/16°      21°/15°      26°/18°      │  hi/lo temperature forecast
 └──────────────────────────────────────────┘
 ```
 

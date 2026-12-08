@@ -14,9 +14,9 @@
 //  one "smart" SSID on both bands, either enable band steering compatibility
 //  or create a separate 2.4 GHz SSID. WPA3-only networks are also unsupported
 //  - use WPA2 or WPA2/WPA3 mixed mode.
-#define WIFI_SSID       "YOUR_WIFI_SSID"
-#define WIFI_PASSWORD   "YOUR_WIFI_PASSWORD"
-
+#define WIFI_SSID       "YOUR_WIFI_SSID"      // Enter your WiFi network
+#define WIFI_PASSWORD   "YOUR_WIFI_PASSWORD"  // Enter your network password
+ 
 #define WIFI_HOSTNAME           "weather-display"
 #define WIFI_CONNECT_TIMEOUT_MS 30000UL   // per connection attempt
 #define WIFI_RETRY_INTERVAL_MS  60000UL   // how often to retry while offline
@@ -28,7 +28,7 @@
 //     Using CITY_NAME is the simplest; find yours at openweathermap.org.
 // ---------------------------------------------------------------------------
 #define OWM_API_KEY     "YOUR_OPENWEATHERMAP_API_KEY"
-#define OWM_CITY        "Chicago"          // e.g. "New York,US"  "Tokyo,JP"
+#define OWM_CITY        "Chicago"              // e.g. "New York,US"  "Tokyo,JP"
 #define OWM_UNITS       "imperial"             // "metric" (C) or "imperial" (F)
 #define OWM_LANG        "en"
 
@@ -125,7 +125,7 @@
 //
 //  Use 1/0 for NET_LED_ENABLED (it is tested with #if).
 // ---------------------------------------------------------------------------
-#define NET_LED_ENABLED       0             // 1 to enable (only on a FREE pin)
+#define NET_LED_ENABLED       0              // 1 to enable (only on a FREE pin)
 #define NET_LED_PIN           LED_BUILTIN    // CHANGE to a spare GPIO if enabling
 #define NET_LED_ACTIVE_LOW    true           // typical on-board LED polarity
 
