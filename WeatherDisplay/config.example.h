@@ -48,14 +48,12 @@
 
 // ---------------------------------------------------------------------------
 //  Time / NTP
-//  TZ_OFFSET_SECONDS is your timezone offset from UTC in seconds.
-//    UTC+0  ->  0            UTC-5 (EST) -> -5*3600
-//    UTC+1  ->  1*3600       UTC+5:30    ->  5*3600 + 30*60
-//  DST_OFFSET_SECONDS is added on top (usually 3600 in summer, else 0).
+//  Choose a timezone from the ESP8266 core's TZ.h for your weather location.
+//  Its rules automatically adjust the clock and sunrise/sunset for DST.
 // ---------------------------------------------------------------------------
+#include <TZ.h>
 #define NTP_SERVER            "pool.ntp.org"
-#define TZ_OFFSET_SECONDS     (-6*3600)
-#define DST_OFFSET_SECONDS    (3600)
+#define TIME_ZONE             TZ_America_Chicago
 #define USE_24_HOUR_CLOCK     false          // false -> 12h with AM/PM
 
 // ---------------------------------------------------------------------------

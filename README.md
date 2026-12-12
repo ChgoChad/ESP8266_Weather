@@ -175,8 +175,16 @@ is deeply discharged.
    - `WIFI_SSID` / `WIFI_PASSWORD`
    - `OWM_API_KEY` — free key from <https://openweathermap.org/api>
    - `OWM_CITY` — e.g. `"New York,US"`, and `OWM_UNITS` (`metric`/`imperial`)
-   - `TZ_OFFSET_SECONDS` / `DST_OFFSET_SECONDS` for your timezone
+   - `TIME_ZONE` for the weather location, using a matching `TZ_...` entry from
+     the ESP8266 core's `TZ.h` (e.g. `TZ_America_Chicago`). This adjusts the
+     clock, sunrise, and sunset automatically for daylight saving time.
 5. Open `WeatherDisplay/WeatherDisplay.ino`, select the port, and **Upload**.
+
+Existing `config.h` files using `TZ_OFFSET_SECONDS` and `DST_OFFSET_SECONDS`
+still work, but those offsets are fixed and require manual seasonal changes.
+To enable automatic DST, add `#include <TZ.h>` and a `TIME_ZONE` definition
+as shown in `config.example.h`; `TIME_ZONE` takes precedence over the old
+offsets.
 
 ## Notes
 
