@@ -741,7 +741,11 @@ static void connectWiFi() {
 }
 
 static void syncTime() {
+#ifdef TIME_ZONE
+  configTime(TIME_ZONE, NTP_SERVER);
+#else
   configTime(TZ_OFFSET_SECONDS + DST_OFFSET_SECONDS, 0, NTP_SERVER);
+#endif
   Serial.print(F("Waiting for NTP"));
   unsigned long start = millis();
   while (time(nullptr) < 100000UL && millis() - start < 10000) {
